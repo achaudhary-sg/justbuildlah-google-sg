@@ -412,14 +412,17 @@ export async function saveWatchedYouTubeVideoInFirestore(
     const viewCount = Math.max(0, parseInt(video.viewCount || '0', 10) || 0);
     const likeCount = Math.max(0, parseInt(video.likeCount || '0', 10) || 0);
     const commentCount = Math.max(0, parseInt(video.commentCount || '0', 10) || 0);
+    const safeTitle = (video.title || '').trim().slice(0, 200) || 'YouTube Video';
+    const safeChannelTitle = (video.channelTitle || '').trim().slice(0, 120) || 'YouTube Channel';
+    const safeChannelId = (video.channelId || '').trim().slice(0, 64) || 'unknown';
 
     if (!existingSnap.exists()) {
       const payload: Record<string, unknown> = {
         id: video.id,
         addedByUid: uid,
-        title: video.title.slice(0, 200),
-        channelTitle: video.channelTitle.slice(0, 120),
-        channelId: video.channelId.slice(0, 64),
+        title: safeTitle,
+        channelTitle: safeChannelTitle,
+        channelId: safeChannelId,
         viewCount,
         likeCount,
         commentCount,
@@ -432,10 +435,21 @@ export async function saveWatchedYouTubeVideoInFirestore(
       return;
     }
 
-    if (existingSnap.data()?.addedByUid === uid) {
+    const existingData = existingSnap.data();
+    if (existingData?.addedByUid === uid) {
+      const unchanged =
+        existingData.title === safeTitle &&
+        existingData.channelTitle === safeChannelTitle &&
+        existingData.viewCount === viewCount &&
+        existingData.likeCount === likeCount &&
+        existingData.commentCount === commentCount;
+      if (unchanged) {
+        return;
+      }
+
       const updatePayload: Record<string, unknown> = {
-        title: video.title.slice(0, 200),
-        channelTitle: video.channelTitle.slice(0, 120),
+        title: safeTitle,
+        channelTitle: safeChannelTitle,
         viewCount,
         likeCount,
         commentCount,

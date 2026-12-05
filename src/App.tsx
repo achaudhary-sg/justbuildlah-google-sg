@@ -47,6 +47,7 @@ import {
 } from './4_firebase_persistence/firestoreRepositories';
 import { useAutonomousCrowd } from './5_live_dashboard/useAutonomousCrowd';
 import { PulseVideoSelector } from './6_video_selector/PulseVideoSelector';
+import { VideoSwitcherStrip } from './6_video_selector/VideoSwitcherStrip';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { StackArchitectureSection } from './components/StackArchitectureSection';
 import type {
@@ -102,6 +103,7 @@ export default function App() {
   const [youtubeLastSyncedAt, setYoutubeLastSyncedAt] = useState<string | null>(null);
   const autoLoadedYouTubeIdRef = useRef<string | null>(null);
   const hasAutoOpenedYouTubeRef = useRef(false);
+  const lastSavedWatchedKeyRef = useRef<string | null>(null);
 
   const [publishTargetProject, setPublishTargetProject] = useState<VideoProjectRecord | null>(null);
   const [targetYouTubeChannel, setTargetYouTubeChannel] = useState<YouTubeChannelInfo | null>(null);
@@ -316,6 +318,13 @@ export default function App() {
         visibility: params.visibility,
       });
 
+      autonomousCrowd.stop();
+      autonomousCrowd.clear();
+      setYoutubeVideo(null);
+      setYoutubeComments([]);
+      setYoutubeCommentsNotice(null);
+      setYoutubeLastSyncedAt(null);
+      setYoutubeUrlInput('');
       setActiveProjectId(newId);
       setCommentMode('studio');
     } catch (err) {
@@ -375,6 +384,13 @@ export default function App() {
         visibility: project.visibility,
       });
 
+      autonomousCrowd.stop();
+      autonomousCrowd.clear();
+      setYoutubeVideo(null);
+      setYoutubeComments([]);
+      setYoutubeCommentsNotice(null);
+      setYoutubeLastSyncedAt(null);
+      setYoutubeUrlInput('');
       setActiveProjectId(newId);
       setCommentMode('studio');
     } catch (err) {
@@ -475,6 +491,13 @@ export default function App() {
         });
       }
 
+      autonomousCrowd.stop();
+      autonomousCrowd.clear();
+      setYoutubeVideo(null);
+      setYoutubeComments([]);
+      setYoutubeCommentsNotice(null);
+      setYoutubeLastSyncedAt(null);
+      setYoutubeUrlInput('');
       setActiveProjectId(newId);
       setCommentMode('studio');
     } catch (err) {
@@ -602,7 +625,11 @@ export default function App() {
         setYoutubeUrlInput(videoId);
         setYoutubeLastSyncedAt(data.syncedAt || new Date().toISOString());
         if (googleUser) {
-          await saveWatchedYouTubeVideoInFirestore(googleUser.uid, data.video);
+          const watchedKey = `${googleUser.uid}:${data.video.id}:${data.video.viewCount}:${data.video.likeCount}:${data.video.commentCount}:${data.video.title}`;
+          if (lastSavedWatchedKeyRef.current !== watchedKey) {
+            await saveWatchedYouTubeVideoInFirestore(googleUser.uid, data.video);
+            lastSavedWatchedKeyRef.current = watchedKey;
+          }
         }
       } catch (err) {
         if (!options?.silentOnError) {
@@ -617,7 +644,64 @@ export default function App() {
     [googleUser]
   );
 
-  // Auto-load linked YouTube video on page refresh / when active project has a published YouTube ID
+  // Unified per-video switchers: selecting any video refreshes its entire dashboard, comments & replies
+  const { stop: stopAutonomousCrowd, clear: clearAutonomousCrowd } = autonomousCrowd;
+
+  const handleSelectStudioProject = useCallback(
+    (project: VideoProjectRecord) => {
+      stopAutonomousCrowd();
+      clearAutonomousCrowd();
+      setGlobalError(null);
+      setPublishSuccess(null);
+      setActiveProjectId(project.id);
+
+      if (project.youtubeVideoId) {
+        autoLoadedYouTubeIdRef.current = project.youtubeVideoId;
+        setYoutubeVideo(null);
+        setYoutubeComments([]);
+        setYoutubeCommentsNotice(null);
+        setYoutubeLastSyncedAt(null);
+        setYoutubeUrlInput(project.youtubeVideoId);
+        setCommentMode('youtube');
+        void loadYouTubeByIdOrUrl(project.youtubeVideoId);
+      } else {
+        autoLoadedYouTubeIdRef.current = null;
+        setYoutubeVideo(null);
+        setYoutubeComments([]);
+        setYoutubeCommentsNotice(null);
+        setYoutubeLastSyncedAt(null);
+        setYoutubeUrlInput('');
+        setCommentMode('studio');
+      }
+    },
+    [stopAutonomousCrowd, clearAutonomousCrowd, loadYouTubeByIdOrUrl]
+  );
+
+  const handleSelectYouTubeVideo = useCallback(
+    (ytVideoId: string) => {
+      stopAutonomousCrowd();
+      clearAutonomousCrowd();
+      setGlobalError(null);
+      setPublishSuccess(null);
+      autoLoadedYouTubeIdRef.current = ytVideoId;
+
+      const matchingStudioProject = allProjects.find((p) => p.youtubeVideoId === ytVideoId);
+      if (matchingStudioProject) {
+        setActiveProjectId(matchingStudioProject.id);
+      }
+
+      setYoutubeVideo(null);
+      setYoutubeComments([]);
+      setYoutubeCommentsNotice(null);
+      setYoutubeLastSyncedAt(null);
+      setYoutubeUrlInput(ytVideoId);
+      setCommentMode('youtube');
+      void loadYouTubeByIdOrUrl(ytVideoId);
+    },
+    [allProjects, stopAutonomousCrowd, clearAutonomousCrowd, loadYouTubeByIdOrUrl]
+  );
+
+  // Auto-load linked YouTube video on initial page refresh
   const linkedYouTubeId = activeProject?.youtubeVideoId || null;
   useEffect(() => {
     if (!linkedYouTubeId) return;
@@ -684,6 +768,13 @@ export default function App() {
         youtubeUrl: published.youtubeUrl,
         channelTitle: published.channelTitle || targetYouTubeChannel?.channelTitle,
       });
+      autonomousCrowd.stop();
+      autonomousCrowd.clear();
+      autoLoadedYouTubeIdRef.current = published.youtubeVideoId;
+      setYoutubeVideo(null);
+      setYoutubeComments([]);
+      setYoutubeCommentsNotice(null);
+      setYoutubeLastSyncedAt(null);
       setYoutubeUrlInput(published.youtubeVideoId);
       setCommentMode('youtube');
       void loadYouTubeByIdOrUrl(published.youtubeVideoId, { silentOnError: true });
@@ -913,13 +1004,26 @@ export default function App() {
           </div>
         ) : null}
 
+        <VideoSwitcherStrip
+          studioProjects={allProjects}
+          watchedYouTubeVideos={watchedYouTubeVideos}
+          activeProjectId={activeProject?.id || null}
+          activeYouTubeId={youtubeVideo?.id || null}
+          commentMode={commentMode}
+          onSelectStudioProject={handleSelectStudioProject}
+          onSelectYouTubeVideo={handleSelectYouTubeVideo}
+          onCreateNewVideo={() => {
+            document.getElementById('create-video')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
+
         <div className="grid gap-8 lg:grid-cols-12 items-start">
           <div id="video-studio" className="space-y-6 lg:col-span-7">
             <VideoCinemaStage
               activeProject={activeProject}
               allProjects={allProjects}
               currentUserId={googleUser?.uid || null}
-              onSelectProject={(p) => setActiveProjectId(p.id)}
+              onSelectProject={handleSelectStudioProject}
               onOpenPublishModal={(p) => {
                 setPublishError(null);
                 setPublishTargetProject(p);
@@ -942,21 +1046,16 @@ export default function App() {
             <PulseVideoSelector
               studioProjects={allProjects}
               activeProjectId={activeProject?.id || null}
-              onSelectStudioProject={(p) => {
-                setActiveProjectId(p.id);
-                setCommentMode('studio');
-              }}
+              onSelectStudioProject={handleSelectStudioProject}
               watchedYouTubeVideos={watchedYouTubeVideos}
               activeYouTubeId={youtubeVideo?.id || null}
-              onSelectYouTubeVideo={(ytId) => {
-                setCommentMode('youtube');
-                void loadYouTubeByIdOrUrl(ytId);
-              }}
+              onSelectYouTubeVideo={handleSelectYouTubeVideo}
             />
           </div>
 
           <div id="comment-lab" className="lg:col-span-5">
             <ReactionFeedPanel
+              activeContextKey={`${commentMode}:${activeProject?.id || 'none'}:${youtubeVideo?.id || 'none'}`}
               mode={commentMode}
               onModeChange={setCommentMode}
               activeProject={activeProject}
@@ -971,7 +1070,11 @@ export default function App() {
               audioUrlByKey={audioUrlByKey}
               onAnalyzeComments={handleAnalyzeComments}
               isGeneratingVideo={isGeneratingVideo}
-              onSelectProjectById={(id) => setActiveProjectId(id)}
+              onSelectProjectById={(id) => {
+                const target = allProjects.find((p) => p.id === id);
+                if (target) handleSelectStudioProject(target);
+                else setActiveProjectId(id);
+              }}
               googleUser={googleUser}
               hasYouTubeToken={hasYouTubeToken}
               isSigningIn={isSigningIn}

@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-server
+generated_media
+.git
+.env
+.env.*
+!.env.example
+.pipeline_last_image.*
+*.log
+.DS_Store
+bin

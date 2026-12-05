@@ -162,6 +162,7 @@ service cloud.firestore {
     // Stage 1 & 2 & 4: AI Video Projects & YouTube Linkage
     match /videos/{videoId} {
       allow get: if isValidId(videoId) && (
+        resource == null ||
         existing().visibility == 'public' ||
         (isSignedIn() && existing().ownerId == request.auth.uid)
       );
@@ -306,6 +307,7 @@ service cloud.firestore {
     // Stage 6: Public & Selected YouTube Videos in PulseUI
     match /watchedYoutubeVideos/{ytVideoId} {
       allow get: if isValidYoutubeId(ytVideoId) && (
+        resource == null ||
         existing().isPublic == true ||
         (isSignedIn() && existing().addedByUid == request.auth.uid)
       );

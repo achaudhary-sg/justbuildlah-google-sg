@@ -106,10 +106,16 @@ export function VideoDirectorForm({
       soundtrackMood,
       soundtrackDirection: includeSoundtrack ? soundtrackDirection.trim() : undefined,
     });
+    setTitle('');
+    setPrompt('');
+    setRefImagePreview(null);
+    setRefImageBase64(undefined);
+    setRefMimeType(undefined);
   };
 
   return (
     <form
+      id="create-video"
       onSubmit={handleSubmit}
       className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
     >

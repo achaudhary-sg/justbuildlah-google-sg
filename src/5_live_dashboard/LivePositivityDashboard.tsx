@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Activity, Camera, Eye, Flame, Heart, MessageCircle, Sparkles } from 'lucide-react';
 import type { CommentAnalysisResult } from '../types/vidipulse';
+import {
+  LiveEmojiBanterStrip,
+  LiveEmojiOverlay,
+  type LiveBanterExchange,
+} from './LiveEmojiOverlay';
 import type { LiveDashboardMetrics, TimelinePoint } from './sentimentCalculator';
 
 export interface DashboardPhotoPreview {
@@ -15,11 +20,13 @@ interface LivePositivityDashboardProps {
   metrics: LiveDashboardMetrics;
   analysis: CommentAnalysisResult | null;
   mode: 'studio' | 'youtube';
+  activeVideoTitle?: string;
   isLiveSyncing: boolean;
   isAutonomousRunning?: boolean;
   viewCount?: string;
   likeCount?: string;
   recentPhotos?: DashboardPhotoPreview[];
+  liveBanter?: LiveBanterExchange[];
 }
 
 const CATEGORY_COLORS = {
@@ -57,11 +64,13 @@ export function LivePositivityDashboard({
   metrics,
   analysis,
   mode,
+  activeVideoTitle,
   isLiveSyncing,
   isAutonomousRunning = false,
   viewCount,
   likeCount,
   recentPhotos = [],
+  liveBanter = [],
 }: LivePositivityDashboardProps) {
   const [hoveredPoint, setHoveredPoint] = useState<TimelinePoint | null>(null);
 
@@ -97,24 +106,33 @@ export function LivePositivityDashboard({
   return (
     <div
       id="live-dashboard"
-      className="space-y-4 rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 p-4 shadow-2xs"
+      className="relative overflow-hidden space-y-4 rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 p-4 shadow-2xs"
     >
+      {/* Floating upward emojis sourced directly from live comments & replies */}
+      <LiveEmojiOverlay
+        exchanges={liveBanter}
+        isLiveActive={isAutonomousRunning || isLiveSyncing}
+      />
+
       {/* Header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-100 text-emerald-700">
             <Activity className="h-3.5 w-3.5" />
           </span>
-          <div>
-            <h3 className="text-xs font-semibold text-slate-900">
-              Live Positivity &amp; Sentiment Dashboard
+          <div className="min-w-0">
+            <h3 className="truncate text-xs font-semibold text-slate-900">
+              Live Positivity Dashboard
+              {activeVideoTitle ? ` · ${activeVideoTitle}` : ''}
             </h3>
             <p className="text-[11px] text-slate-500">
               {isAutonomousRunning
-                ? 'Live autonomous crowd + real reactions streaming'
+                ? 'Live autonomous crowd + YouTube reactions streaming'
                 : metrics.sourceMode === 'gemini'
                   ? 'Gemini-scored semantic breakdown'
-                  : 'Instant live reaction pulse'}
+                  : mode === 'youtube'
+                    ? 'YouTube Live comments & smiley pulse'
+                    : 'Studio reaction pulse'}
             </p>
           </div>
         </div>
@@ -162,7 +180,7 @@ export function LivePositivityDashboard({
       </div>
 
       {/* Main Positivity Gauge + Stacked Sentiment Mix */}
-      <div className="grid gap-4 sm:grid-cols-12 items-center">
+      <div className="relative z-20 grid gap-4 sm:grid-cols-12 items-center">
         <div className="flex items-center gap-3.5 sm:col-span-5">
           <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
             <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
@@ -284,8 +302,13 @@ export function LivePositivityDashboard({
         </div>
       </div>
 
+      {/* Live Back-and-Forth YouTube Comment & Reply Smiley Volley */}
+      <div className="relative z-20">
+        <LiveEmojiBanterStrip exchanges={liveBanter} />
+      </div>
+
       {/* Live Positivity Timeline Chart */}
-      <div className="rounded-lg border border-slate-200/80 bg-white p-3">
+      <div className="relative z-20 rounded-lg border border-slate-200/80 bg-white/95 p-3">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
           <span className="inline-flex items-center gap-1 font-medium text-slate-700">
             <Flame className="h-3 w-3 text-rose-500" />
@@ -365,11 +388,11 @@ export function LivePositivityDashboard({
 
       {/* Live AI Reaction Photos Strip when autonomous photos arrive */}
       {recentPhotos.length > 0 ? (
-        <div className="space-y-1.5 border-t border-slate-200/80 pt-3">
+        <div className="relative z-20 space-y-1.5 border-t border-slate-200/80 pt-3">
           <div className="flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
               <Camera className="h-3 w-3 text-rose-500" />
-              <span>Latest Crowd Reaction Photos</span>
+              <span>Latest Crowd Reaction Photos (VidiPulse Live)</span>
             </span>
             <span className="font-mono text-slate-400 tabular-nums">
               {recentPhotos.length} generated
@@ -387,6 +410,7 @@ export function LivePositivityDashboard({
                 <img
                   src={photo.url}
                   alt={photo.caption || `Reaction photo by ${photo.author}`}
+                  referrerPolicy="no-referrer"
                   className="h-16 w-24 object-cover bg-slate-100"
                 />
                 <div className="truncate px-1.5 py-1 text-[10px] font-medium text-slate-600">
@@ -400,7 +424,7 @@ export function LivePositivityDashboard({
 
       {/* Theme Pulse Bars when Gemini Analysis has run */}
       {analysis && analysis.topThemes.length > 0 ? (
-        <div className="space-y-1.5 border-t border-slate-200/80 pt-3">
+        <div className="relative z-20 space-y-1.5 border-t border-slate-200/80 pt-3">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
             <Sparkles className="h-3 w-3 text-rose-500" />
             <span>Top Audience Themes</span>

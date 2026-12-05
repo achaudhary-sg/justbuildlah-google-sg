@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   BarChart3,
@@ -24,6 +24,10 @@ import { GoogleSignInButton } from '../2_youtube_publishing/GoogleSignInButton';
 import { extractYouTubeVideoId } from '../2_youtube_publishing/GoogleYouTubeAuth';
 import { AutonomousCrowdPanel } from '../5_live_dashboard/AutonomousCrowdPanel';
 import { IntelligenceInsightsCard } from '../5_live_dashboard/IntelligenceInsightsCard';
+import {
+  extractEmojisFromText,
+  type LiveBanterExchange,
+} from '../5_live_dashboard/LiveEmojiOverlay';
 import { LivePositivityDashboard } from '../5_live_dashboard/LivePositivityDashboard';
 import { buildLiveDashboardMetrics } from '../5_live_dashboard/sentimentCalculator';
 import { SimulatedCrowdFeed } from '../5_live_dashboard/SimulatedCrowdFeed';
@@ -36,6 +40,7 @@ function appendEmoji(current: string, emoji: string): string {
 }
 
 interface ReactionFeedPanelProps {
+  activeContextKey: string;
   mode: 'studio' | 'youtube';
   onModeChange: (mode: 'studio' | 'youtube') => void;
   activeProject: VideoProjectRecord | null;
@@ -114,6 +119,7 @@ interface ReactionFeedPanelProps {
 }
 
 export function ReactionFeedPanel({
+  activeContextKey,
   mode,
   onModeChange,
   activeProject,
@@ -183,6 +189,16 @@ export function ReactionFeedPanel({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [panelError, setPanelError] = useState<string | null>(null);
 
+  // Reset per-video state cleanly whenever user switches videos
+  useEffect(() => {
+    setAnalysis(null);
+    setPanelError(null);
+    setYtReplyDrafts({});
+    setStudioReplyDrafts({});
+    setYtTopCommentInput('');
+    setStudioCommentText('');
+  }, [activeContextKey]);
+
   const liveMetrics = useMemo(
     () =>
       buildLiveDashboardMetrics({
@@ -194,6 +210,93 @@ export function ReactionFeedPanel({
       }),
     [mode, studioReactions, youtubeComments, analysis, simulatedReactions]
   );
+
+  const liveBanter = useMemo<LiveBanterExchange[]>(() => {
+    const exchanges: LiveBanterExchange[] = [];
+    const seenYtIds = new Set<string>();
+
+    for (const sim of simulatedReactions) {
+      if (sim.youtubeCommentId) seenYtIds.add(sim.youtubeCommentId);
+      const emojis = extractEmojisFromText(`${sim.avatarEmoji} ${sim.text}`);
+      exchanges.push({
+        id: `sim-${sim.id}`,
+        side: 'comment',
+        author: sim.authorName,
+        text: sim.text,
+        emojis,
+        timestamp: sim.createdAt,
+        isYouTube: sim.youtubeStatus === 'posted',
+      });
+      for (const reply of sim.replies) {
+        if (reply.youtubeCommentId) seenYtIds.add(reply.youtubeCommentId);
+        exchanges.push({
+          id: `sim-r-${reply.id}`,
+          side: 'reply',
+          author: reply.authorName,
+          text: reply.text,
+          emojis: extractEmojisFromText(reply.text),
+          timestamp: reply.createdAt,
+          isYouTube: reply.youtubeStatus === 'posted',
+        });
+      }
+    }
+
+    if (mode === 'youtube') {
+      for (const thread of youtubeComments) {
+        const topId = thread.topLevelCommentId || thread.id;
+        if (!seenYtIds.has(topId)) {
+          exchanges.push({
+            id: `yt-${topId}`,
+            side: 'comment',
+            author: thread.authorDisplayName,
+            text: thread.textDisplay,
+            emojis: extractEmojisFromText(thread.textDisplay),
+            timestamp: thread.publishedAt,
+            isYouTube: true,
+          });
+        }
+        for (const reply of thread.replies) {
+          if (!seenYtIds.has(reply.id)) {
+            exchanges.push({
+              id: `yt-r-${reply.id}`,
+              side: 'reply',
+              author: reply.authorDisplayName,
+              text: reply.textDisplay,
+              emojis: extractEmojisFromText(reply.textDisplay),
+              timestamp: reply.publishedAt,
+              isYouTube: true,
+            });
+          }
+        }
+      }
+    } else {
+      for (const r of studioReactions) {
+        exchanges.push({
+          id: `st-${r.id}`,
+          side: 'comment',
+          author: r.authorName,
+          text: r.text,
+          emojis: extractEmojisFromText(r.text),
+          timestamp: r.createdAt,
+        });
+        if (r.aiReply) {
+          exchanges.push({
+            id: `st-r-${r.id}`,
+            side: 'reply',
+            author: 'Creator',
+            text: r.aiReply,
+            emojis: extractEmojisFromText(r.aiReply),
+            timestamp: r.updatedAt || r.createdAt,
+          });
+        }
+      }
+    }
+
+    return exchanges.sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 24);
+  }, [mode, studioReactions, youtubeComments, simulatedReactions]);
+
+  const activeVideoTitle =
+    mode === 'youtube' ? youtubeVideo?.title || activeProject?.title : activeProject?.title;
 
   const recentSimulatedPhotos = useMemo(
     () =>
@@ -425,11 +528,13 @@ export function ReactionFeedPanel({
           metrics={liveMetrics}
           analysis={analysis}
           mode={mode}
+          activeVideoTitle={activeVideoTitle}
           isLiveSyncing={mode === 'studio' ? Boolean(activeProject) : autoRefresh}
           isAutonomousRunning={isAutonomousRunning}
           viewCount={mode === 'youtube' ? youtubeVideo?.viewCount : undefined}
           likeCount={mode === 'youtube' ? youtubeVideo?.likeCount : undefined}
           recentPhotos={recentSimulatedPhotos}
+          liveBanter={liveBanter}
         />
 
         <AutonomousCrowdPanel

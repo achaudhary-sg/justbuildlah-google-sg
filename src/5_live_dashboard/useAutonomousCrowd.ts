@@ -377,10 +377,11 @@ export function useAutonomousCrowd(params: {
       setSimulatedReactions((prev) => [liveItem, ...prev].slice(0, MAX_DISPLAYED_ITEMS));
 
       if (shouldPostYt) {
+        const photoNote = liveItem.photoCaption ? ` 📸 [${liveItem.photoCaption}]` : '';
         ytWriteQueueRef.current.push({
           kind: 'comment',
           localId: liveItem.id,
-          text: `${liveItem.avatarEmoji} ${liveItem.authorName}: ${liveItem.text}`,
+          text: `${liveItem.avatarEmoji} ${liveItem.authorName}: ${liveItem.text}${photoNote}`,
         });
         void drainYouTubeQueue();
       }
