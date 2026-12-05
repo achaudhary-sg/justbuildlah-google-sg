@@ -22,11 +22,16 @@ YOUTUBE_UPLOAD_API_BASE_URL=https://www.googleapis.com/upload/youtube/v3
 YOUTUBE_WATCH_BASE_URL=https://www.youtube.com/watch
 YOUTUBE_OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.force-ssl
 
+# External Documentation & Codebase Endpoints
+GITHUB_API_BASE_URL=https://api.github.com
+GITHUB_RAW_BASE_URL=https://raw.githubusercontent.com
+
 # Internal Backend API Paths
 API_BASE_PREFIX=/api
 API_MEDIA_BASE_PATH=/api/media
 API_STAGE1_GENERATE_VIDEO=/api/1-video/generate
 API_STAGE1_GENERATE_SOUNDTRACK=/api/1-video/soundtrack
+API_STAGE1_ANALYZE_DOC_SOURCES=/api/1-video/doc-brief
 API_STAGE2_YOUTUBE_CHANNEL=/api/2-youtube/channel
 API_STAGE2_YOUTUBE_UPLOAD=/api/2-youtube/upload
 API_STAGE2_YOUTUBE_REPLY=/api/2-youtube/reply

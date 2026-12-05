@@ -170,3 +170,49 @@ export interface SimulatedReactionItem {
   youtubeCommentId?: string;
   youtubeError?: string;
 }
+
+export type DocVideoMode =
+  | 'product_walkthrough'
+  | 'api_reference'
+  | 'developer_training';
+
+export type AudioTrackMode = 'soundtrack' | 'voiceover' | 'none';
+
+export interface DocAttachedFilePayload {
+  id: string;
+  name: string;
+  relativePath?: string;
+  mimeType: string;
+  size: number;
+  kind: 'pdf' | 'image' | 'code' | 'api_spec' | 'document';
+  textContent?: string;
+  base64Data?: string;
+}
+
+export interface IngestedSourceSummary {
+  label: string;
+  kind: 'pdf' | 'image' | 'code' | 'api_spec' | 'document' | 'github_repo' | 'api_url';
+  detail: string;
+  status: 'ingested' | 'partial' | 'skipped';
+  url?: string;
+}
+
+export interface DocVideoBlueprint {
+  docMode: DocVideoMode;
+  suggestedTitle: string;
+  targetAudience: string;
+  summary: string;
+  directorPrompt: string;
+  narratorScript: string;
+  keyTakeaways: string[];
+  discoveredApisOrModules: string[];
+  storyboardChapters: Array<{
+    timecode: string;
+    heading: string;
+    visualAction: string;
+    narrationCue: string;
+  }>;
+  recommendedSoundtrackMood: string;
+  recommendedSoundtrackDirection: string;
+  ingestedSources: IngestedSourceSummary[];
+}

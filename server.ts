@@ -11,7 +11,7 @@ async function startServer(): Promise<void> {
   ensureMediaDir();
   const app = express();
 
-  app.use(express.json({ limit: '15mb' }));
+  app.use(express.json({ limit: '25mb' }));
   app.use(MODEL_CONFIG.API_BASE_PREFIX, createApiRouter());
 
   if (process.env.NODE_ENV !== 'production') {

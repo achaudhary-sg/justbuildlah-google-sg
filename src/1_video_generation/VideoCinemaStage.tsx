@@ -233,7 +233,11 @@ export function VideoCinemaStage({
           <div className="flex min-w-0 items-center gap-3">
             <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-rose-600/20 px-2.5 text-xs font-semibold text-rose-400">
               <Music className="h-3.5 w-3.5" />
-              <span>A1 · Soundtrack</span>
+              <span>
+                {activeProject.soundtrackTitle?.startsWith('AI Doc Narrator')
+                  ? 'A1 · Narrator'
+                  : 'A1 · Soundtrack'}
+              </span>
             </span>
 
             {activeProject.soundtrackUrl ? (

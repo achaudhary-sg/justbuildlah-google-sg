@@ -1,7 +1,11 @@
 import { MODEL_CONFIG } from '../config/modelConfig';
 import type {
+  AudioTrackMode,
   AutonomousVibe,
   CommentAnalysisResult,
+  DocAttachedFilePayload,
+  DocVideoBlueprint,
+  DocVideoMode,
   SimulatedReactionItem,
   VideoAspectRatio,
   VideoDuration,
@@ -37,7 +41,27 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   return payload as T;
 }
 
-// Stage 1: AI Video & Soundtrack Generation
+// Stage 1: Product & Developer Documentation Source Analysis
+export async function analyzeDocSourcesApi(params: {
+  docMode: DocVideoMode;
+  userIntent?: string;
+  duration?: VideoDuration;
+  files?: DocAttachedFilePayload[];
+  referenceUrls?: string[];
+}): Promise<{
+  blueprint: DocVideoBlueprint;
+  referenceImageBase64?: string;
+  referenceMimeType?: string;
+}> {
+  const res = await fetch(MODEL_CONFIG.API_STAGE1_ANALYZE_DOC_SOURCES, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return parseJsonOrThrow(res);
+}
+
+// Stage 1: AI Video & Soundtrack / Narrator Generation
 export async function generateAiVideoApi(params: {
   prompt: string;
   aspectRatio: VideoAspectRatio;
@@ -46,8 +70,11 @@ export async function generateAiVideoApi(params: {
   referenceImageBase64?: string;
   referenceMimeType?: string;
   includeSoundtrack?: boolean;
+  audioTrackMode?: AudioTrackMode;
   soundtrackMood?: string;
   soundtrackDirection?: string;
+  voiceoverScript?: string;
+  voiceoverVoice?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
 }): Promise<{
   videoUrl: string;
   thumbnailUrl?: string;

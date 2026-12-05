@@ -18,6 +18,7 @@ import {
   generateAiVideo,
   generateThumbnailImage,
 } from '../1_video_generation/videoGenerator.ts';
+import { synthesizeDocVideoBlueprint } from '../1_video_generation/docVideoSynthesizer.ts';
 import {
   fetchMyYouTubeChannel,
   postReplyToYouTube,
@@ -35,9 +36,15 @@ import {
 } from '../5_live_intelligence/commentAnalyzer.ts';
 import { generateAutonomousReactionBatch } from '../5_live_intelligence/autonomousCrowd.ts';
 import { generateCommentDrivenVideo } from '../5_live_intelligence/commentVideoRemix.ts';
-import { synthesizeCommentSpeech } from '../5_live_intelligence/voiceoverTts.ts';
+import {
+  synthesizeCommentSpeech,
+  synthesizeSpeechBuffer,
+} from '../5_live_intelligence/voiceoverTts.ts';
 import type {
+  AudioTrackMode,
   AutonomousVibe,
+  DocAttachedFilePayload,
+  DocVideoMode,
   VideoAspectRatio,
   VideoDuration,
   VideoResolution,
@@ -87,8 +94,11 @@ export function createApiRouter(): express.Router {
         referenceMimeType,
         generateThumbnail = true,
         includeSoundtrack = true,
+        audioTrackMode,
         soundtrackMood,
         soundtrackDirection,
+        voiceoverScript,
+        voiceoverVoice,
       } = req.body as {
         prompt?: string;
         aspectRatio?: VideoAspectRatio;
@@ -98,8 +108,11 @@ export function createApiRouter(): express.Router {
         referenceMimeType?: string;
         generateThumbnail?: boolean;
         includeSoundtrack?: boolean;
+        audioTrackMode?: AudioTrackMode;
         soundtrackMood?: string;
         soundtrackDirection?: string;
+        voiceoverScript?: string;
+        voiceoverVoice?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
       };
 
       if (!prompt || typeof prompt !== 'string' || prompt.trim().length < 3) {
@@ -142,7 +155,26 @@ export function createApiRouter(): express.Router {
 
       let soundtrackUrl: string | undefined;
       let soundtrackTitle: string | undefined;
-      if (includeSoundtrack) {
+      const resolvedAudioMode: AudioTrackMode =
+        audioTrackMode === 'voiceover' || audioTrackMode === 'none' || audioTrackMode === 'soundtrack'
+          ? audioTrackMode
+          : includeSoundtrack
+            ? 'soundtrack'
+            : 'none';
+
+      if (resolvedAudioMode === 'voiceover' && typeof voiceoverScript === 'string' && voiceoverScript.trim().length >= 5) {
+        try {
+          const voiceTrack = await synthesizeSpeechBuffer({
+            text: voiceoverScript.trim(),
+            voiceName: voiceoverVoice,
+            style: 'Crisp, authoritative product documentation & developer training narrator',
+          });
+          soundtrackUrl = saveMediaBuffer(voiceTrack.ext, voiceTrack.buffer).url;
+          soundtrackTitle = `AI Doc Narrator · ${voiceTrack.voiceName}`;
+        } catch {
+          // Voiceover synthesis can also be retried later
+        }
+      } else if (resolvedAudioMode === 'soundtrack') {
         try {
           const score = await generateAiSoundtrack({
             scenePrompt: cleanPrompt,
@@ -167,6 +199,71 @@ export function createApiRouter(): express.Router {
         resolution: safeResolution,
       });
     } catch (err) {
+      const { status, message } = getFriendlyGeminiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // Stage 1: Analyze attached PDFs, docs, codebase files & GitHub/API doc links into a Video Documentation Blueprint
+  router.post(routePath(MODEL_CONFIG.API_STAGE1_ANALYZE_DOC_SOURCES), async (req, res) => {
+    try {
+      const {
+        docMode = 'product_walkthrough',
+        userIntent = '',
+        duration = MODEL_CONFIG.GEMINI_DEFAULT_VIDEO_DURATION,
+        files = [],
+        referenceUrls = [],
+      } = req.body as {
+        docMode?: DocVideoMode;
+        userIntent?: string;
+        duration?: VideoDuration;
+        files?: DocAttachedFilePayload[];
+        referenceUrls?: string[];
+      };
+
+      const safeMode: DocVideoMode =
+        docMode === 'api_reference' || docMode === 'developer_training'
+          ? docMode
+          : 'product_walkthrough';
+      const safeDuration = ALLOWED_DURATIONS.includes(duration)
+        ? duration
+        : MODEL_CONFIG.GEMINI_DEFAULT_VIDEO_DURATION;
+
+      const hasFiles = Array.isArray(files) && files.length > 0;
+      const hasUrls =
+        Array.isArray(referenceUrls) &&
+        referenceUrls.some((u) => typeof u === 'string' && u.trim().length > 0);
+
+      if (!hasFiles && !hasUrls) {
+        res.status(400).json({
+          error:
+            'Attach at least one file (PDF, doc, OpenAPI spec, or source code) or add a GitHub / API documentation URL.',
+        });
+        return;
+      }
+
+      const { blueprint, firstImageAttachment } = await synthesizeDocVideoBlueprint({
+        docMode: safeMode,
+        userIntent: typeof userIntent === 'string' ? userIntent : '',
+        duration: safeDuration,
+        files: Array.isArray(files) ? files : [],
+        referenceUrls: Array.isArray(referenceUrls) ? referenceUrls : [],
+      });
+
+      res.json({
+        blueprint,
+        referenceImageBase64: firstImageAttachment?.base64Data,
+        referenceMimeType: firstImageAttachment?.mimeType,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (
+        msg.startsWith('No readable documentation sources') ||
+        msg.startsWith('Attach at least one')
+      ) {
+        res.status(400).json({ error: msg });
+        return;
+      }
       const { status, message } = getFriendlyGeminiError(err);
       res.status(status).json({ error: message });
     }

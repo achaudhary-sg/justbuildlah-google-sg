@@ -51,6 +51,7 @@ import { VideoSwitcherStrip } from './6_video_selector/VideoSwitcherStrip';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { StackArchitectureSection } from './components/StackArchitectureSection';
 import type {
+  AudioTrackMode,
   VideoAspectRatio,
   VideoDuration,
   VideoProjectRecord,
@@ -274,8 +275,11 @@ export default function App() {
     referenceImageBase64?: string;
     referenceMimeType?: string;
     includeSoundtrack: boolean;
+    audioTrackMode: AudioTrackMode;
     soundtrackMood: string;
     soundtrackDirection?: string;
+    voiceoverScript?: string;
+    voiceoverVoice?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
   }) => {
     if (!googleUser) {
       await handleSignInGoogle();
@@ -284,9 +288,11 @@ export default function App() {
 
     setIsGeneratingVideo(true);
     setGenerationMessage(
-      params.includeSoundtrack
-        ? 'Rendering AI video & Lyria soundtrack...'
-        : 'Rendering AI video...'
+      params.audioTrackMode === 'voiceover'
+        ? 'Rendering AI documentation video & synced narrator voiceover...'
+        : params.audioTrackMode === 'soundtrack'
+          ? 'Rendering AI video & Lyria soundtrack...'
+          : 'Rendering AI video...'
     );
     setGlobalError(null);
     try {
@@ -298,8 +304,11 @@ export default function App() {
         referenceImageBase64: params.referenceImageBase64,
         referenceMimeType: params.referenceMimeType,
         includeSoundtrack: params.includeSoundtrack,
+        audioTrackMode: params.audioTrackMode,
         soundtrackMood: params.soundtrackMood,
         soundtrackDirection: params.soundtrackDirection,
+        voiceoverScript: params.voiceoverScript,
+        voiceoverVoice: params.voiceoverVoice,
       });
 
       const newId = await createVideoProjectInFirestore({
