@@ -252,11 +252,29 @@ log_info "Pipeline Context:"
 log_info "  Root Dir   : ${ROOT_DIR}"
 log_info "  Env        : ${ENV_NAME}"
 log_info "  Stage      : ${STAGE}"
+if [[ "${STAGE}" == "all" ]]; then
+  if [[ "${ENV_NAME}" == "prod" ]]; then
+    log_info "  Plan       : validate -> build -> package -> deploy-prod"
+  else
+    log_info "  Plan       : validate -> build -> package -> deploy-stg"
+  fi
+fi
 log_info "  GCP Project: ${GCP_PROJECT_ID:-<not detected>}"
 log_info "  Region     : ${GCP_REGION}"
 log_info "  Service    : ${SERVICE_NAME}"
 log_info "  Image Tag  : ${IMAGE_TAG}"
 log_info "  Dry Run    : ${DRY_RUN}"
+
+STAGE_RESULTS=()
+run_tracked_stage() {
+  local name="$1"
+  local fn="$2"
+  local t0
+  t0="$(date +%s)"
+  "${fn}"
+  local elapsed=$(( $(date +%s) - t0 ))
+  STAGE_RESULTS+=("${name}:${elapsed}s")
+}
 
 # ==============================================================================
 # STAGE 1: VALIDATE & SECURITY SCAN
@@ -325,7 +343,7 @@ stage_validate() {
   fi
   log_ok "Secret leak scan passed."
 
-  # 1.5 Verify Firestore security rules basic integrity
+  # 1.5 Verify Firestore security rules integrity + ESLint security rules check
   if ! grep -q "rules_version = '2';" firestore.rules; then
     log_err "firestore.rules must specify rules_version = '2';"
     exit 1
@@ -334,7 +352,11 @@ stage_validate() {
     log_err "Insecure wildcard 'allow read, write: if true;' detected in firestore.rules!"
     exit 1
   fi
-  log_ok "Firestore security rules hygiene check passed."
+  if [[ -f "${ROOT_DIR}/eslint.config.js" ]]; then
+    log_info "Running ESLint Firestore security rules audit (npx eslint firestore.rules)..."
+    npx eslint firestore.rules
+  fi
+  log_ok "Firestore security rules hygiene & ESLint security audit passed."
 
   # 1.6 TypeScript strict typecheck
   log_info "Running TypeScript typecheck (npm run lint)..."
@@ -390,20 +412,23 @@ stage_build() {
 
   # 2.3 Ephemeral production-mode smoke test
   log_info "Running live production-bundle smoke test on port ${SMOKE_PORT}..."
-  local smoke_log
-  smoke_log="$(mktemp)"
-  NODE_ENV=production PORT="${SMOKE_PORT}" node dist-server/server.mjs >"${smoke_log}" 2>&1 &
-  local server_pid=$!
+  SMOKE_LOG_FILE="$(mktemp)"
+  NODE_ENV=production PORT="${SMOKE_PORT}" node dist-server/server.mjs >"${SMOKE_LOG_FILE}" 2>&1 &
+  SMOKE_SERVER_PID=$!
 
-  # Ensure smoke server is always terminated even on error
+  # Ensure smoke server is always terminated on normal completion, error, or Ctrl+C
   cleanup_smoke() {
-    if kill -0 "${server_pid}" >/dev/null 2>&1; then
-      kill "${server_pid}" >/dev/null 2>&1 || true
-      wait "${server_pid}" 2>/dev/null || true
+    if [[ -n "${SMOKE_SERVER_PID:-}" ]] && kill -0 "${SMOKE_SERVER_PID}" >/dev/null 2>&1; then
+      kill "${SMOKE_SERVER_PID}" >/dev/null 2>&1 || true
+      wait "${SMOKE_SERVER_PID}" 2>/dev/null || true
     fi
-    rm -f "${smoke_log}"
+    SMOKE_SERVER_PID=""
+    if [[ -n "${SMOKE_LOG_FILE:-}" ]]; then
+      rm -f "${SMOKE_LOG_FILE}"
+      SMOKE_LOG_FILE=""
+    fi
   }
-  trap cleanup_smoke RETURN
+  trap cleanup_smoke EXIT
 
   local ready="false"
   for _ in $(seq 1 20); do
@@ -416,7 +441,7 @@ stage_build() {
 
   if [[ "${ready}" != "true" ]]; then
     log_err "Smoke test server failed to respond on port ${SMOKE_PORT}. Logs:"
-    cat "${smoke_log}" >&2
+    cat "${SMOKE_LOG_FILE}" >&2
     exit 1
   fi
 
@@ -434,6 +459,7 @@ stage_build() {
     exit 1
   fi
 
+  cleanup_smoke
   log_ok "Smoke test passed: /api/3-reactions/capabilities -> ${cap_json}"
   log_ok "Smoke test passed: / served production SPA HTML."
 }
@@ -542,6 +568,15 @@ stage_deploy_stg() {
   local deploy_image
   deploy_image="$(resolve_deploy_image)"
   log_info "Deploying image: ${deploy_image}"
+
+  # 4.1 Deploy Firestore rules to staging project
+  if command -v firebase >/dev/null 2>&1 || [[ "${DRY_RUN}" == "true" ]]; then
+    log_info "Deploying Firestore security rules to staging project (${GCP_PROJECT_ID})..."
+    run_cmd firebase deploy --only firestore:rules --project "${GCP_PROJECT_ID}"
+    log_ok "Firestore rules deployed for staging."
+  fi
+
+  # 4.2 Deploy container image to Cloud Run Staging
 
   run_cmd gcloud run deploy "${SERVICE_NAME}" \
     --project="${GCP_PROJECT_ID}" \
@@ -724,23 +759,30 @@ stage_rollback() {
 # STAGE DISPATCHER
 # ==============================================================================
 case "${STAGE}" in
-  validate)    stage_validate ;;
-  build)       stage_build ;;
-  package)     stage_package ;;
-  deploy-stg)  stage_deploy_stg ;;
-  deploy-prod) stage_deploy_prod ;;
-  rollback)    stage_rollback ;;
+  validate)    run_tracked_stage "validate" stage_validate ;;
+  build)       run_tracked_stage "build" stage_build ;;
+  package)     run_tracked_stage "package" stage_package ;;
+  deploy-stg)  run_tracked_stage "deploy-stg" stage_deploy_stg ;;
+  deploy-prod) run_tracked_stage "deploy-prod" stage_deploy_prod ;;
+  rollback)    run_tracked_stage "rollback" stage_rollback ;;
   all)
-    stage_validate
-    stage_build
-    stage_package
+    run_tracked_stage "validate" stage_validate
+    run_tracked_stage "build" stage_build
+    run_tracked_stage "package" stage_package
     if [[ "${ENV_NAME}" == "prod" ]]; then
-      stage_deploy_prod
+      run_tracked_stage "deploy-prod" stage_deploy_prod
     else
-      stage_deploy_stg
+      run_tracked_stage "deploy-stg" stage_deploy_stg
     fi
     ;;
 esac
 
 echo ""
+echo -e "${C_BOLD}${C_GREEN}==================== PIPELINE SUMMARY (${ENV_NAME}) ====================${C_RESET}"
+for entry in "${STAGE_RESULTS[@]}"; do
+  stage_label="${entry%%:*}"
+  stage_dur="${entry##*:}"
+  printf "  [PASS] %-14s (%s)\n" "${stage_label}" "${stage_dur}"
+done
+echo -e "${C_BOLD}${C_GREEN}==================================================================${C_RESET}"
 log_ok "Pipeline finished successfully (env=${ENV_NAME}, stage=${STAGE})."
