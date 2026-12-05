@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { simulateReactionBatchApi } from '../lib/apiClient';
+import {
+  postYouTubeReplyApi,
+  postYouTubeTopCommentApi,
+  simulateReactionBatchApi,
+} from '../lib/apiClient';
 import type {
   AutonomousPace,
   AutonomousVibe,
   SimulatedReactionItem,
   SimulatedReactionReply,
+  YouTubeCommentThread,
+  YouTubeReplyItem,
+  YouTubeVideoInfo,
 } from '../types/vidipulse';
 
 interface PendingReplyDelivery {
@@ -13,23 +20,50 @@ interface PendingReplyDelivery {
   deliverAt: number;
 }
 
+type YouTubeWriteTask =
+  | {
+      kind: 'comment';
+      localId: string;
+      text: string;
+    }
+  | {
+      kind: 'reply';
+      localParentId: string;
+      localReplyId: string;
+      text: string;
+    };
+
 const PACE_MS: Record<AutonomousPace, number> = {
-  natural: 2200,
-  fast: 1100,
-  turbo: 550,
+  natural: 2600,
+  fast: 1400,
+  turbo: 750,
 };
 
+const YOUTUBE_POST_COOLDOWN_MS = 1400;
 const MAX_DISPLAYED_ITEMS = 80;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 export function useAutonomousCrowd(params: {
   videoTitle: string;
   videoContext: string;
+  youtubeVideo: YouTubeVideoInfo | null;
+  hasYouTubeToken: boolean;
+  getYouTubeAccessToken: () => string | null;
+  onYouTubeCommentPosted?: (thread: YouTubeCommentThread) => void;
+  onYouTubeReplyPosted?: (parentCommentId: string, reply: YouTubeReplyItem) => void;
 }) {
   const [isRunning, setIsRunning] = useState(false);
   const [vibe, setVibe] = useState<AutonomousVibe>('funny_magical');
-  const [pace, setPace] = useState<AutonomousPace>('fast');
+  const [pace, setPace] = useState<AutonomousPace>('natural');
   const [includePhotos, setIncludePhotos] = useState(true);
+  const [postToYouTube, setPostToYouTube] = useState(true);
   const [isFetchingBatch, setIsFetchingBatch] = useState(false);
+  const [isPostingToYouTube, setIsPostingToYouTube] = useState(false);
+  const [postedCommentsCount, setPostedCommentsCount] = useState(0);
+  const [postedRepliesCount, setPostedRepliesCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [simulatedReactions, setSimulatedReactions] = useState<SimulatedReactionItem[]>([]);
 
@@ -40,17 +74,38 @@ export function useAutonomousCrowd(params: {
   const pendingRepliesRef = useRef<PendingReplyDelivery[]>([]);
   const timerRef = useRef<number | null>(null);
 
-  // Keep latest config in refs so continuous prefetch uses current choices
+  // Sequential YouTube write queue so comments post first and replies link cleanly to real YouTube IDs
+  const ytWriteQueueRef = useRef<YouTubeWriteTask[]>([]);
+  const ytWriteInFlightRef = useRef(false);
+  const localToYtCommentIdRef = useRef<Map<string, string>>(new Map());
+
+  // Latest values in refs
   const titleRef = useRef(params.videoTitle);
   const contextRef = useRef(params.videoContext);
+  const youtubeVideoRef = useRef(params.youtubeVideo);
+  const getTokenRef = useRef(params.getYouTubeAccessToken);
+  const onCommentPostedRef = useRef(params.onYouTubeCommentPosted);
+  const onReplyPostedRef = useRef(params.onYouTubeReplyPosted);
   const vibeRef = useRef(vibe);
   const paceRef = useRef(pace);
   const includePhotosRef = useRef(includePhotos);
+  const postToYouTubeRef = useRef(postToYouTube);
 
   useEffect(() => {
     titleRef.current = params.videoTitle;
     contextRef.current = params.videoContext;
-  }, [params.videoTitle, params.videoContext]);
+    youtubeVideoRef.current = params.youtubeVideo;
+    getTokenRef.current = params.getYouTubeAccessToken;
+    onCommentPostedRef.current = params.onYouTubeCommentPosted;
+    onReplyPostedRef.current = params.onYouTubeReplyPosted;
+  }, [
+    params.videoTitle,
+    params.videoContext,
+    params.youtubeVideo,
+    params.getYouTubeAccessToken,
+    params.onYouTubeCommentPosted,
+    params.onYouTubeReplyPosted,
+  ]);
 
   useEffect(() => {
     vibeRef.current = vibe;
@@ -64,6 +119,156 @@ export function useAutonomousCrowd(params: {
     includePhotosRef.current = includePhotos;
   }, [includePhotos]);
 
+  useEffect(() => {
+    postToYouTubeRef.current = postToYouTube;
+  }, [postToYouTube]);
+
+  const stopInternal = useCallback(() => {
+    runningRef.current = false;
+    setIsRunning(false);
+    ytWriteQueueRef.current = [];
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const drainYouTubeQueue = useCallback(async () => {
+    if (ytWriteInFlightRef.current) return;
+    ytWriteInFlightRef.current = true;
+    setIsPostingToYouTube(true);
+
+    try {
+      while (ytWriteQueueRef.current.length > 0 && runningRef.current && postToYouTubeRef.current) {
+        const task = ytWriteQueueRef.current.shift();
+        if (!task) break;
+
+        const ytVideo = youtubeVideoRef.current;
+        const token = getTokenRef.current();
+        if (!ytVideo || !token) {
+          setError(
+            !ytVideo
+              ? 'Load your YouTube video first to post comments live on YouTube.'
+              : 'Google YouTube session expired. Click Sign in with Google to continue posting live.'
+          );
+          stopInternal();
+          break;
+        }
+
+        if (task.kind === 'comment') {
+          try {
+            const createdThread = await postYouTubeTopCommentApi(
+              ytVideo.id,
+              ytVideo.channelId,
+              task.text,
+              token
+            );
+            localToYtCommentIdRef.current.set(task.localId, createdThread.topLevelCommentId);
+            setPostedCommentsCount((c) => c + 1);
+            setSimulatedReactions((prev) =>
+              prev.map((item) =>
+                item.id === task.localId
+                  ? {
+                      ...item,
+                      youtubeStatus: 'posted',
+                      youtubeCommentId: createdThread.topLevelCommentId,
+                      youtubeError: undefined,
+                    }
+                  : item
+              )
+            );
+            onCommentPostedRef.current?.(createdThread);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Failed to post comment to YouTube.';
+            setSimulatedReactions((prev) =>
+              prev.map((item) =>
+                item.id === task.localId
+                  ? { ...item, youtubeStatus: 'failed', youtubeError: msg }
+                  : item
+              )
+            );
+            setError(`YouTube comment post failed: ${msg}`);
+            if (/expired|401|403|quota|disabled|permission|token/i.test(msg)) {
+              stopInternal();
+              break;
+            }
+          }
+        } else if (task.kind === 'reply') {
+          const parentYtId = localToYtCommentIdRef.current.get(task.localParentId);
+          if (!parentYtId) {
+            // Parent wasn't posted to YouTube (or failed), keep reply local
+            setSimulatedReactions((prev) =>
+              prev.map((item) =>
+                item.id === task.localParentId
+                  ? {
+                      ...item,
+                      replies: item.replies.map((r) =>
+                        r.id === task.localReplyId ? { ...r, youtubeStatus: 'local' } : r
+                      ),
+                    }
+                  : item
+              )
+            );
+            continue;
+          }
+
+          try {
+            const createdReply = await postYouTubeReplyApi(parentYtId, task.text, token);
+            setPostedRepliesCount((c) => c + 1);
+            setSimulatedReactions((prev) =>
+              prev.map((item) =>
+                item.id === task.localParentId
+                  ? {
+                      ...item,
+                      replies: item.replies.map((r) =>
+                        r.id === task.localReplyId
+                          ? {
+                              ...r,
+                              youtubeStatus: 'posted',
+                              youtubeCommentId: createdReply.id,
+                              youtubeError: undefined,
+                            }
+                          : r
+                      ),
+                    }
+                  : item
+              )
+            );
+            onReplyPostedRef.current?.(parentYtId, createdReply);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Failed to post reply to YouTube.';
+            setSimulatedReactions((prev) =>
+              prev.map((item) =>
+                item.id === task.localParentId
+                  ? {
+                      ...item,
+                      replies: item.replies.map((r) =>
+                        r.id === task.localReplyId
+                          ? { ...r, youtubeStatus: 'failed', youtubeError: msg }
+                          : r
+                      ),
+                    }
+                  : item
+              )
+            );
+            setError(`YouTube reply post failed: ${msg}`);
+            if (/expired|401|403|quota|disabled|permission|token/i.test(msg)) {
+              stopInternal();
+              break;
+            }
+          }
+        }
+
+        if (ytWriteQueueRef.current.length > 0 && runningRef.current) {
+          await sleep(YOUTUBE_POST_COOLDOWN_MS);
+        }
+      }
+    } finally {
+      ytWriteInFlightRef.current = false;
+      setIsPostingToYouTube(false);
+    }
+  }, [stopInternal]);
+
   const fetchNextBatch = useCallback(async () => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
@@ -73,9 +278,10 @@ export function useAutonomousCrowd(params: {
       batchIndexRef.current += 1;
       const result = await simulateReactionBatchApi({
         videoTitle: titleRef.current || 'VidiPulse AI Video',
-        videoContext: contextRef.current || 'Live AI video premiere and interactive crowd reaction test',
+        videoContext:
+          contextRef.current || 'Live AI video premiere and interactive crowd reaction test',
         vibe: vibeRef.current,
-        count: 10,
+        count: 8,
         includePhotos: includePhotosRef.current,
         batchIndex: batchIndexRef.current,
       });
@@ -100,8 +306,12 @@ export function useAutonomousCrowd(params: {
 
     const now = Date.now();
     const tickMs = PACE_MS[paceRef.current];
+    const shouldPostYt =
+      postToYouTubeRef.current &&
+      Boolean(youtubeVideoRef.current) &&
+      Boolean(getTokenRef.current());
 
-    // 1. Deliver any due replies so conversations visibly unfold live
+    // 1. Deliver due replies so conversations unfold dynamically
     const readyReplies: PendingReplyDelivery[] = [];
     const remainingReplies: PendingReplyDelivery[] = [];
     for (const entry of pendingRepliesRef.current) {
@@ -118,9 +328,10 @@ export function useAutonomousCrowd(params: {
         prev.map((item) => {
           const matching = readyReplies.filter((r) => r.parentId === item.id);
           if (matching.length === 0) return item;
-          const stampedReplies = matching.map((m) => ({
+          const stampedReplies: SimulatedReactionReply[] = matching.map((m) => ({
             ...m.reply,
             createdAt: new Date().toISOString(),
+            youtubeStatus: shouldPostYt ? 'posting' : 'local',
           }));
           return {
             ...item,
@@ -129,6 +340,18 @@ export function useAutonomousCrowd(params: {
           };
         })
       );
+
+      if (shouldPostYt) {
+        for (const entry of readyReplies) {
+          ytWriteQueueRef.current.push({
+            kind: 'reply',
+            localParentId: entry.parentId,
+            localReplyId: entry.reply.id,
+            text: `${entry.reply.authorName}: ${entry.reply.text}`,
+          });
+        }
+        void drainYouTubeQueue();
+      }
     }
 
     // 2. Drip next queued top-level comment
@@ -139,24 +362,35 @@ export function useAutonomousCrowd(params: {
         ...nextItem,
         createdAt: new Date().toISOString(),
         replies: [],
+        youtubeStatus: shouldPostYt ? 'posting' : 'local',
       };
 
       stagedReplies.forEach((reply, idx) => {
         pendingRepliesRef.current.push({
           parentId: liveItem.id,
           reply,
-          deliverAt: now + Math.max(700, tickMs * (idx + 1.2)),
+          // Wait slightly longer when posting to YouTube so parent comment finishes first
+          deliverAt: now + Math.max(shouldPostYt ? 2400 : 800, tickMs * (idx + 1.4)),
         });
       });
 
       setSimulatedReactions((prev) => [liveItem, ...prev].slice(0, MAX_DISPLAYED_ITEMS));
+
+      if (shouldPostYt) {
+        ytWriteQueueRef.current.push({
+          kind: 'comment',
+          localId: liveItem.id,
+          text: `${liveItem.avatarEmoji} ${liveItem.authorName}: ${liveItem.text}`,
+        });
+        void drainYouTubeQueue();
+      }
     }
 
-    // 3. Keep the stream infinite by prefetching when queue gets low
+    // 3. Prefetch next wave in background when queue gets low
     if (pendingQueueRef.current.length <= 3 && !isFetchingRef.current && runningRef.current) {
       void fetchNextBatch();
     }
-  }, [fetchNextBatch]);
+  }, [drainYouTubeQueue, fetchNextBatch]);
 
   // Restart interval cleanly whenever pace changes while running
   useEffect(() => {
@@ -179,12 +413,26 @@ export function useAutonomousCrowd(params: {
   }, [isRunning, pace, dripTick]);
 
   const start = useCallback(() => {
+    if (postToYouTubeRef.current) {
+      if (!youtubeVideoRef.current) {
+        setError(
+          'Load a YouTube video under "YouTube Live" first, or uncheck "Post Live to YouTube" for dashboard preview.'
+        );
+        return;
+      }
+      if (!getTokenRef.current()) {
+        setError(
+          'Sign in with Google to post autonomous comments live to YouTube (or uncheck "Post Live to YouTube" for local preview).'
+        );
+        return;
+      }
+    }
+
     runningRef.current = true;
     setIsRunning(true);
     setError(null);
     if (pendingQueueRef.current.length === 0) {
       void fetchNextBatch().then(() => {
-        // Immediately pop the first comment once the first wave arrives
         if (runningRef.current) {
           dripTick();
         }
@@ -195,19 +443,18 @@ export function useAutonomousCrowd(params: {
   }, [fetchNextBatch, dripTick]);
 
   const stop = useCallback(() => {
-    runningRef.current = false;
-    setIsRunning(false);
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
+    stopInternal();
+  }, [stopInternal]);
 
   const clear = useCallback(() => {
     pendingQueueRef.current = [];
     pendingRepliesRef.current = [];
+    ytWriteQueueRef.current = [];
+    localToYtCommentIdRef.current.clear();
     batchIndexRef.current = 0;
     setSimulatedReactions([]);
+    setPostedCommentsCount(0);
+    setPostedRepliesCount(0);
     setError(null);
   }, []);
 
@@ -221,8 +468,15 @@ export function useAutonomousCrowd(params: {
 
   const handleVibeChange = useCallback((nextVibe: AutonomousVibe) => {
     setVibe(nextVibe);
-    // Clear queued items of the previous vibe so the new vibe starts on the next wave
     pendingQueueRef.current = [];
+  }, []);
+
+  const handlePostToYouTubeChange = useCallback((enabled: boolean) => {
+    setPostToYouTube(enabled);
+    setError(null);
+    if (!enabled) {
+      ytWriteQueueRef.current = [];
+    }
   }, []);
 
   return {
@@ -230,12 +484,17 @@ export function useAutonomousCrowd(params: {
     vibe,
     pace,
     includePhotos,
+    postToYouTube,
     isFetchingBatch,
+    isPostingToYouTube,
+    postedCommentsCount,
+    postedRepliesCount,
     error,
     simulatedReactions,
     setVibe: handleVibeChange,
     setPace,
     setIncludePhotos,
+    setPostToYouTube: handlePostToYouTubeChange,
     start,
     stop,
     toggle,

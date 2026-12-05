@@ -98,13 +98,18 @@ interface ReactionFeedPanelProps {
   autonomousVibe: AutonomousVibe;
   autonomousPace: AutonomousPace;
   autonomousIncludePhotos: boolean;
+  autonomousPostToYouTube: boolean;
   isFetchingAutonomous: boolean;
+  isPostingAutonomousToYouTube: boolean;
+  autonomousPostedCommentsCount: number;
+  autonomousPostedRepliesCount: number;
   autonomousError: string | null;
   simulatedReactions: SimulatedReactionItem[];
   onToggleAutonomous: () => void;
   onAutonomousVibeChange: (vibe: AutonomousVibe) => void;
   onAutonomousPaceChange: (pace: AutonomousPace) => void;
   onAutonomousIncludePhotosChange: (enabled: boolean) => void;
+  onAutonomousPostToYouTubeChange: (enabled: boolean) => void;
   onClearAutonomous: () => void;
 }
 
@@ -148,13 +153,18 @@ export function ReactionFeedPanel({
   autonomousVibe,
   autonomousPace,
   autonomousIncludePhotos,
+  autonomousPostToYouTube,
   isFetchingAutonomous,
+  isPostingAutonomousToYouTube,
+  autonomousPostedCommentsCount,
+  autonomousPostedRepliesCount,
   autonomousError,
   simulatedReactions,
   onToggleAutonomous,
   onAutonomousVibeChange,
   onAutonomousPaceChange,
   onAutonomousIncludePhotosChange,
+  onAutonomousPostToYouTubeChange,
   onClearAutonomous,
 }: ReactionFeedPanelProps) {
   const [studioCommentText, setStudioCommentText] = useState('');
@@ -427,7 +437,13 @@ export function ReactionFeedPanel({
           vibe={autonomousVibe}
           pace={autonomousPace}
           includePhotos={autonomousIncludePhotos}
+          postToYouTube={autonomousPostToYouTube}
+          hasYouTubeToken={hasYouTubeToken}
+          hasYouTubeVideo={Boolean(youtubeVideo)}
           isFetchingBatch={isFetchingAutonomous}
+          isPostingToYouTube={isPostingAutonomousToYouTube}
+          postedCommentsCount={autonomousPostedCommentsCount}
+          postedRepliesCount={autonomousPostedRepliesCount}
           error={autonomousError}
           simulatedCommentCount={simulatedReactions.length}
           simulatedReplyCount={simulatedReplyCount}
@@ -436,6 +452,8 @@ export function ReactionFeedPanel({
           onVibeChange={onAutonomousVibeChange}
           onPaceChange={onAutonomousPaceChange}
           onIncludePhotosChange={onAutonomousIncludePhotosChange}
+          onPostToYouTubeChange={onAutonomousPostToYouTubeChange}
+          onSignInGoogle={onSignInGoogle}
           onClear={onClearAutonomous}
         />
 

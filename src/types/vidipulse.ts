@@ -138,6 +138,8 @@ export interface CommentAnalysisResult {
 export type AutonomousVibe = 'funny_magical' | 'pure_positivity' | 'mixed_debate';
 export type AutonomousPace = 'natural' | 'fast' | 'turbo';
 
+export type YouTubePostStatus = 'local' | 'posting' | 'posted' | 'failed';
+
 export interface SimulatedReactionReply {
   id: string;
   authorName: string;
@@ -145,6 +147,9 @@ export interface SimulatedReactionReply {
   text: string;
   createdAt: string;
   isCreator?: boolean;
+  youtubeStatus?: YouTubePostStatus;
+  youtubeCommentId?: string;
+  youtubeError?: string;
 }
 
 export interface SimulatedReactionItem {
@@ -161,4 +166,7 @@ export interface SimulatedReactionItem {
   photoUrl?: string;
   photoCaption?: string;
   replies: SimulatedReactionReply[];
+  youtubeStatus?: YouTubePostStatus;
+  youtubeCommentId?: string;
+  youtubeError?: string;
 }

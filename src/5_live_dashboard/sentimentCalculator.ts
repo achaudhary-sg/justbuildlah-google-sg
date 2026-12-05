@@ -190,6 +190,14 @@ export function buildLiveDashboardMetrics(params: {
 }): LiveDashboardMetrics {
   const simulated = params.simulatedReactions ?? [];
 
+  const postedSimYtIds = new Set<string>();
+  for (const item of simulated) {
+    if (item.youtubeCommentId) postedSimYtIds.add(item.youtubeCommentId);
+    for (const r of item.replies) {
+      if (r.youtubeCommentId) postedSimYtIds.add(r.youtubeCommentId);
+    }
+  }
+
   const realItems: UnifiedItem[] =
     params.mode === 'studio'
       ? params.studioReactions.flatMap((r) => {
@@ -213,27 +221,39 @@ export function buildLiveDashboardMetrics(params: {
           }
           return items;
         })
-      : params.youtubeComments.flatMap((thread) => [
-          {
-            id: thread.topLevelCommentId || thread.id,
-            author: thread.authorDisplayName,
-            text: thread.textDisplay,
-            createdAt: thread.publishedAt,
-            likes: thread.likeCount,
-          },
-          ...thread.replies.map((reply) => ({
-            id: reply.id,
-            author: reply.authorDisplayName,
-            text: reply.textDisplay,
-            createdAt: reply.publishedAt,
-            likes: reply.likeCount,
-          })),
-        ]);
+      : params.youtubeComments.flatMap((thread) => {
+          const items: UnifiedItem[] = [];
+          const topId = thread.topLevelCommentId || thread.id;
+          if (!postedSimYtIds.has(topId)) {
+            items.push({
+              id: topId,
+              author: thread.authorDisplayName,
+              text: thread.textDisplay,
+              createdAt: thread.publishedAt,
+              likes: thread.likeCount,
+            });
+          }
+          for (const reply of thread.replies) {
+            if (!postedSimYtIds.has(reply.id)) {
+              items.push({
+                id: reply.id,
+                author: reply.authorDisplayName,
+                text: reply.textDisplay,
+                createdAt: reply.publishedAt,
+                likes: reply.likeCount,
+              });
+            }
+          }
+          return items;
+        });
 
   const realReplyCount =
     params.mode === 'studio'
       ? params.studioReactions.filter((r) => Boolean(r.aiReply)).length
-      : params.youtubeComments.reduce((sum, t) => sum + t.replies.length, 0);
+      : params.youtubeComments.reduce(
+          (sum, t) => sum + t.replies.filter((r) => !postedSimYtIds.has(r.id)).length,
+          0
+        );
 
   const simulatedItems: UnifiedItem[] = simulated.flatMap((item) => [
     {

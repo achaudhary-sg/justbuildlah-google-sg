@@ -138,6 +138,32 @@ export default function App() {
       commentMode === 'youtube' && youtubeVideo
         ? youtubeVideo.description
         : activeProject?.prompt || 'AI generated video premiere on VidiPulse Studio',
+    youtubeVideo,
+    hasYouTubeToken,
+    getYouTubeAccessToken: getCachedYouTubeToken,
+    onYouTubeCommentPosted: (createdThread) => {
+      setYoutubeComments((prev) => {
+        if (prev.some((t) => t.topLevelCommentId === createdThread.topLevelCommentId)) {
+          return prev;
+        }
+        return [createdThread, ...prev];
+      });
+    },
+    onYouTubeReplyPosted: (parentCommentId, reply) => {
+      setYoutubeComments((prev) =>
+        prev.map((t) =>
+          t.topLevelCommentId === parentCommentId
+            ? {
+                ...t,
+                totalReplyCount: t.totalReplyCount + 1,
+                replies: t.replies.some((r) => r.id === reply.id)
+                  ? t.replies
+                  : [...t.replies, reply],
+              }
+            : t
+        )
+      );
+    },
   });
 
   useEffect(() => {
@@ -988,13 +1014,18 @@ export default function App() {
               autonomousVibe={autonomousCrowd.vibe}
               autonomousPace={autonomousCrowd.pace}
               autonomousIncludePhotos={autonomousCrowd.includePhotos}
+              autonomousPostToYouTube={autonomousCrowd.postToYouTube}
               isFetchingAutonomous={autonomousCrowd.isFetchingBatch}
+              isPostingAutonomousToYouTube={autonomousCrowd.isPostingToYouTube}
+              autonomousPostedCommentsCount={autonomousCrowd.postedCommentsCount}
+              autonomousPostedRepliesCount={autonomousCrowd.postedRepliesCount}
               autonomousError={autonomousCrowd.error}
               simulatedReactions={autonomousCrowd.simulatedReactions}
               onToggleAutonomous={autonomousCrowd.toggle}
               onAutonomousVibeChange={autonomousCrowd.setVibe}
               onAutonomousPaceChange={autonomousCrowd.setPace}
               onAutonomousIncludePhotosChange={autonomousCrowd.setIncludePhotos}
+              onAutonomousPostToYouTubeChange={autonomousCrowd.setPostToYouTube}
               onClearAutonomous={autonomousCrowd.clear}
             />
           </div>

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, Film, Sparkles, ThumbsUp } from 'lucide-react';
-import type { SimulatedReactionItem } from '../types/vidipulse';
+import { AlertCircle, Camera, CheckCircle2, Film, Loader2, Sparkles, ThumbsUp } from 'lucide-react';
+import type { SimulatedReactionItem, YouTubePostStatus } from '../types/vidipulse';
 
 interface SimulatedCrowdFeedProps {
   items: SimulatedReactionItem[];
@@ -31,6 +31,43 @@ const CATEGORY_BADGE: Record<
   },
 };
 
+function YouTubeStatusBadge({
+  status,
+  error,
+}: {
+  status?: YouTubePostStatus;
+  error?: string;
+}) {
+  if (status === 'posted') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+        <CheckCircle2 className="h-2.5 w-2.5" />
+        <span>Live on YouTube</span>
+      </span>
+    );
+  }
+  if (status === 'posting') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+        <span>Posting to YouTube...</span>
+      </span>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <span
+        title={error || 'YouTube post failed'}
+        className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
+      >
+        <AlertCircle className="h-2.5 w-2.5" />
+        <span>YT Post Failed</span>
+      </span>
+    );
+  }
+  return null;
+}
+
 export function SimulatedCrowdFeed({
   items,
   isRunning,
@@ -47,7 +84,7 @@ export function SimulatedCrowdFeed({
           <span>Autonomous Crowd Stream ({items.length})</span>
         </div>
         <span className="text-[11px] font-medium text-slate-500">
-          {isRunning ? 'Streaming live comments, replies & photos' : 'Paused — real comments below'}
+          {isRunning ? 'Streaming live comments, replies & photos' : 'Paused — real YouTube thread below'}
         </span>
       </div>
 
@@ -82,6 +119,7 @@ export function SimulatedCrowdFeed({
                       >
                         {badge.label} · {item.positivityScore}%
                       </span>
+                      <YouTubeStatusBadge status={item.youtubeStatus} error={item.youtubeError} />
                       <span className="ml-auto inline-flex items-center gap-1 text-slate-500">
                         <ThumbsUp className="h-3 w-3" />
                         {item.likes}
@@ -133,7 +171,7 @@ export function SimulatedCrowdFeed({
                             transition={{ duration: 0.22 }}
                             className="rounded-md bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
                           >
-                            <div className="flex items-center gap-1.5 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                               <span className="font-semibold text-slate-900">
                                 {reply.authorName}
                               </span>
@@ -146,6 +184,10 @@ export function SimulatedCrowdFeed({
                               >
                                 {reply.authorBadge}
                               </span>
+                              <YouTubeStatusBadge
+                                status={reply.youtubeStatus}
+                                error={reply.youtubeError}
+                              />
                             </div>
                             <p className="mt-0.5 leading-relaxed text-slate-700">{reply.text}</p>
                           </motion.div>
