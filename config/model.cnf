@@ -1,0 +1,40 @@
+# VidiPulse Studio — Central Model & Endpoint Configuration
+# Edit model names, defaults, and API URLs here without modifying application code.
+
+# Gemini API Configuration
+GEMINI_API_VERSION_BETA=v1beta
+GEMINI_MODEL_TEXT=gemini-4-hydrogen
+GEMINI_MODEL_VIDEO=gemini-omni-1.2-flash
+GEMINI_MODEL_IMAGE=gemini-3.1-flash-lite-image
+GEMINI_MODEL_TTS=gemini-3.8-flash-lite-tts
+GEMINI_MODEL_MUSIC=lyria-3-clip-preview
+
+# Gemini Generation Defaults
+GEMINI_DEFAULT_TTS_VOICE=Kore
+GEMINI_DEFAULT_VIDEO_ASPECT=16:9
+GEMINI_DEFAULT_VIDEO_DURATION=8s
+GEMINI_DEFAULT_VIDEO_RESOLUTION=720p
+GEMINI_VIDEO_TIMEOUT_MS=300000
+
+# External YouTube Endpoints & Scopes
+YOUTUBE_DATA_API_BASE_URL=https://www.googleapis.com/youtube/v3
+YOUTUBE_UPLOAD_API_BASE_URL=https://www.googleapis.com/upload/youtube/v3
+YOUTUBE_WATCH_BASE_URL=https://www.youtube.com/watch
+YOUTUBE_OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.force-ssl
+
+# Internal Backend API Paths
+API_BASE_PREFIX=/api
+API_MEDIA_BASE_PATH=/api/media
+API_STAGE1_GENERATE_VIDEO=/api/1-video/generate
+API_STAGE1_GENERATE_SOUNDTRACK=/api/1-video/soundtrack
+API_STAGE2_YOUTUBE_CHANNEL=/api/2-youtube/channel
+API_STAGE2_YOUTUBE_UPLOAD=/api/2-youtube/upload
+API_STAGE2_YOUTUBE_REPLY=/api/2-youtube/reply
+API_STAGE2_YOUTUBE_COMMENT=/api/2-youtube/comment
+API_STAGE3_CAPABILITIES=/api/3-reactions/capabilities
+API_STAGE3_YOUTUBE_REACTIONS=/api/3-reactions/youtube
+API_STAGE5_ANALYZE=/api/5-intelligence/analyze
+API_STAGE5_DRAFT_REPLY=/api/5-intelligence/draft-reply
+API_STAGE5_VIDEO_FROM_COMMENT=/api/5-intelligence/video-from-comment
+API_STAGE5_SPEAK=/api/5-intelligence/speak
+API_STAGE5_SIMULATE_BATCH=/api/5-intelligence/simulate-batch

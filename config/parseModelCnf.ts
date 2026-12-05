@@ -1,0 +1,132 @@
+export interface ModelConfig {
+  GEMINI_API_VERSION_BETA: string;
+  GEMINI_MODEL_TEXT: string;
+  GEMINI_MODEL_VIDEO: string;
+  GEMINI_MODEL_IMAGE: string;
+  GEMINI_MODEL_TTS: string;
+  GEMINI_MODEL_MUSIC: string;
+  GEMINI_DEFAULT_TTS_VOICE: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
+  GEMINI_DEFAULT_VIDEO_ASPECT: '16:9' | '9:16';
+  GEMINI_DEFAULT_VIDEO_DURATION: '5s' | '8s' | '10s' | '12s' | '15s';
+  GEMINI_DEFAULT_VIDEO_RESOLUTION: '360p' | '720p' | '1080p';
+  GEMINI_VIDEO_TIMEOUT_MS: number;
+  YOUTUBE_DATA_API_BASE_URL: string;
+  YOUTUBE_UPLOAD_API_BASE_URL: string;
+  YOUTUBE_WATCH_BASE_URL: string;
+  YOUTUBE_OAUTH_SCOPE: string;
+  API_BASE_PREFIX: string;
+  API_MEDIA_BASE_PATH: string;
+  API_STAGE1_GENERATE_VIDEO: string;
+  API_STAGE1_GENERATE_SOUNDTRACK: string;
+  API_STAGE2_YOUTUBE_CHANNEL: string;
+  API_STAGE2_YOUTUBE_UPLOAD: string;
+  API_STAGE2_YOUTUBE_REPLY: string;
+  API_STAGE2_YOUTUBE_COMMENT: string;
+  API_STAGE3_CAPABILITIES: string;
+  API_STAGE3_YOUTUBE_REACTIONS: string;
+  API_STAGE5_ANALYZE: string;
+  API_STAGE5_DRAFT_REPLY: string;
+  API_STAGE5_VIDEO_FROM_COMMENT: string;
+  API_STAGE5_SPEAK: string;
+  API_STAGE5_SIMULATE_BATCH: string;
+}
+
+const REQUIRED_KEYS: Array<keyof ModelConfig> = [
+  'GEMINI_API_VERSION_BETA',
+  'GEMINI_MODEL_TEXT',
+  'GEMINI_MODEL_VIDEO',
+  'GEMINI_MODEL_IMAGE',
+  'GEMINI_MODEL_TTS',
+  'GEMINI_MODEL_MUSIC',
+  'GEMINI_DEFAULT_TTS_VOICE',
+  'GEMINI_DEFAULT_VIDEO_ASPECT',
+  'GEMINI_DEFAULT_VIDEO_DURATION',
+  'GEMINI_DEFAULT_VIDEO_RESOLUTION',
+  'GEMINI_VIDEO_TIMEOUT_MS',
+  'YOUTUBE_DATA_API_BASE_URL',
+  'YOUTUBE_UPLOAD_API_BASE_URL',
+  'YOUTUBE_WATCH_BASE_URL',
+  'YOUTUBE_OAUTH_SCOPE',
+  'API_BASE_PREFIX',
+  'API_MEDIA_BASE_PATH',
+  'API_STAGE1_GENERATE_VIDEO',
+  'API_STAGE1_GENERATE_SOUNDTRACK',
+  'API_STAGE2_YOUTUBE_CHANNEL',
+  'API_STAGE2_YOUTUBE_UPLOAD',
+  'API_STAGE2_YOUTUBE_REPLY',
+  'API_STAGE2_YOUTUBE_COMMENT',
+  'API_STAGE3_CAPABILITIES',
+  'API_STAGE3_YOUTUBE_REACTIONS',
+  'API_STAGE5_ANALYZE',
+  'API_STAGE5_DRAFT_REPLY',
+  'API_STAGE5_VIDEO_FROM_COMMENT',
+  'API_STAGE5_SPEAK',
+  'API_STAGE5_SIMULATE_BATCH',
+];
+
+export function parseModelCnf(rawText: string): ModelConfig {
+  const map: Record<string, string> = {};
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = line.slice(0, eqIndex).trim();
+    const value = line.slice(eqIndex + 1).trim();
+    if (key && value) {
+      map[key] = value;
+    }
+  }
+
+  for (const key of REQUIRED_KEYS) {
+    if (!map[key]) {
+      throw new Error(`Missing required parameter "${key}" in config/model.cnf`);
+    }
+  }
+
+  const timeoutMs = Number(map.GEMINI_VIDEO_TIMEOUT_MS);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error('Invalid GEMINI_VIDEO_TIMEOUT_MS value in config/model.cnf');
+  }
+
+  return {
+    GEMINI_API_VERSION_BETA: map.GEMINI_API_VERSION_BETA,
+    GEMINI_MODEL_TEXT: map.GEMINI_MODEL_TEXT,
+    GEMINI_MODEL_VIDEO: map.GEMINI_MODEL_VIDEO,
+    GEMINI_MODEL_IMAGE: map.GEMINI_MODEL_IMAGE,
+    GEMINI_MODEL_TTS: map.GEMINI_MODEL_TTS,
+    GEMINI_MODEL_MUSIC: map.GEMINI_MODEL_MUSIC,
+    GEMINI_DEFAULT_TTS_VOICE: map.GEMINI_DEFAULT_TTS_VOICE as ModelConfig['GEMINI_DEFAULT_TTS_VOICE'],
+    GEMINI_DEFAULT_VIDEO_ASPECT: map.GEMINI_DEFAULT_VIDEO_ASPECT as ModelConfig['GEMINI_DEFAULT_VIDEO_ASPECT'],
+    GEMINI_DEFAULT_VIDEO_DURATION: map.GEMINI_DEFAULT_VIDEO_DURATION as ModelConfig['GEMINI_DEFAULT_VIDEO_DURATION'],
+    GEMINI_DEFAULT_VIDEO_RESOLUTION: map.GEMINI_DEFAULT_VIDEO_RESOLUTION as ModelConfig['GEMINI_DEFAULT_VIDEO_RESOLUTION'],
+    GEMINI_VIDEO_TIMEOUT_MS: timeoutMs,
+    YOUTUBE_DATA_API_BASE_URL: map.YOUTUBE_DATA_API_BASE_URL.replace(/\/+$/, ''),
+    YOUTUBE_UPLOAD_API_BASE_URL: map.YOUTUBE_UPLOAD_API_BASE_URL.replace(/\/+$/, ''),
+    YOUTUBE_WATCH_BASE_URL: map.YOUTUBE_WATCH_BASE_URL.replace(/\/+$/, ''),
+    YOUTUBE_OAUTH_SCOPE: map.YOUTUBE_OAUTH_SCOPE,
+    API_BASE_PREFIX: map.API_BASE_PREFIX.replace(/\/+$/, ''),
+    API_MEDIA_BASE_PATH: map.API_MEDIA_BASE_PATH.replace(/\/+$/, ''),
+    API_STAGE1_GENERATE_VIDEO: map.API_STAGE1_GENERATE_VIDEO,
+    API_STAGE1_GENERATE_SOUNDTRACK: map.API_STAGE1_GENERATE_SOUNDTRACK,
+    API_STAGE2_YOUTUBE_CHANNEL: map.API_STAGE2_YOUTUBE_CHANNEL,
+    API_STAGE2_YOUTUBE_UPLOAD: map.API_STAGE2_YOUTUBE_UPLOAD,
+    API_STAGE2_YOUTUBE_REPLY: map.API_STAGE2_YOUTUBE_REPLY,
+    API_STAGE2_YOUTUBE_COMMENT: map.API_STAGE2_YOUTUBE_COMMENT,
+    API_STAGE3_CAPABILITIES: map.API_STAGE3_CAPABILITIES,
+    API_STAGE3_YOUTUBE_REACTIONS: map.API_STAGE3_YOUTUBE_REACTIONS,
+    API_STAGE5_ANALYZE: map.API_STAGE5_ANALYZE,
+    API_STAGE5_DRAFT_REPLY: map.API_STAGE5_DRAFT_REPLY,
+    API_STAGE5_VIDEO_FROM_COMMENT: map.API_STAGE5_VIDEO_FROM_COMMENT,
+    API_STAGE5_SPEAK: map.API_STAGE5_SPEAK,
+    API_STAGE5_SIMULATE_BATCH: map.API_STAGE5_SIMULATE_BATCH,
+  };
+}
+
+export function toRouterSubPath(fullPath: string, basePrefix: string): string {
+  if (fullPath.startsWith(basePrefix)) {
+    const stripped = fullPath.slice(basePrefix.length);
+    return stripped.startsWith('/') ? stripped : `/${stripped}`;
+  }
+  return fullPath;
+}

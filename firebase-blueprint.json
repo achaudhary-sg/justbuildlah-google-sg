@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "AI-generated video project, lineage branch, and YouTube publishing linkage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "videoUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "soundtrackUrl": { "type": "string", "maxLength": 500 },
+        "soundtrackTitle": { "type": "string", "maxLength": 140 },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"] },
+        "duration": { "type": "string", "enum": ["5s", "8s", "10s", "12s", "15s"] },
+        "resolution": { "type": "string", "enum": ["360p", "720p", "1080p"] },
+        "interactionId": { "type": "string", "maxLength": 200 },
+        "parentVideoId": { "type": "string", "maxLength": 64 },
+        "sourceCommentText": { "type": "string", "maxLength": 400 },
+        "sourceCommentAuthor": { "type": "string", "maxLength": 100 },
+        "branchMode": { "type": "string", "enum": ["original", "extend", "edit", "reply_clip"] },
+        "youtubeVideoId": { "type": "string", "maxLength": 32 },
+        "youtubeUrl": { "type": "string", "maxLength": 200 },
+        "youtubePrivacyStatus": { "type": "string", "enum": ["private", "unlisted", "public"] },
+        "visibility": { "type": "string", "enum": ["private", "public"] },
+        "viewCount": { "type": "integer" },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "prompt",
+        "videoUrl",
+        "aspectRatio",
+        "duration",
+        "resolution",
+        "branchMode",
+        "visibility",
+        "viewCount",
+        "likeCount",
+        "commentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoReaction": {
+      "title": "VideoReaction",
+      "description": "Viewer comment or reaction attached to a video, with optional AI reply and linked video branch.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "source": { "type": "string", "enum": ["studio", "youtube"] },
+        "youtubeCommentId": { "type": "string", "maxLength": 128 },
+        "likes": { "type": "integer" },
+        "aiReply": { "type": "string", "maxLength": 1200 },
+        "aiReplyTone": { "type": "string", "maxLength": 32 },
+        "linkedVideoId": { "type": "string", "maxLength": 64 },
+        "linkedVideoUrl": { "type": "string", "maxLength": 500 },
+        "linkedPrompt": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "videoId",
+        "authorId",
+        "authorName",
+        "text",
+        "source",
+        "likes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReactionAnalysis": {
+      "title": "ReactionAnalysis",
+      "description": "Gemini 4 Hydrogen live intelligence summary and theme breakdown for a video's reactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "overallSummary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "positiveCount": { "type": "integer" },
+        "curiousCount": { "type": "integer" },
+        "criticalCount": { "type": "integer" },
+        "creativeRequestsCount": { "type": "integer" },
+        "topThemes": { "type": "array" },
+        "sceneIdeas": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "videoId",
+        "ownerId",
+        "overallSummary",
+        "positiveCount",
+        "curiousCount",
+        "criticalCount",
+        "creativeRequestsCount",
+        "topThemes",
+        "sceneIdeas",
+        "createdAt"
+      ]
+    },
+    "WatchedYouTubeVideo": {
+      "title": "WatchedYouTubeVideo",
+      "description": "Public or creator-selected YouTube video tracked in PulseUI Stage 6 selector.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 11, "maxLength": 11, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "channelTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "viewCount": { "type": "integer" },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "addedByUid",
+        "title",
+        "channelTitle",
+        "channelId",
+        "viewCount",
+        "likeCount",
+        "commentCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Primary AI-generated video projects and YouTube publishing references."
+    },
+    "/videos/{videoId}/reactions/{reactionId}": {
+      "schema": { "$ref": "#/entities/VideoReaction" },
+      "description": "Viewer comments, AI replies, and comment-to-video links for a specific video."
+    },
+    "/videos/{videoId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ReactionAnalysis" },
+      "description": "Gemini sentiment and scene-idea analysis snapshots for a video."
+    },
+    "/watchedYoutubeVideos/{ytVideoId}": {
+      "schema": { "$ref": "#/entities/WatchedYouTubeVideo" },
+      "description": "YouTube videos tracked in the PulseUI video selector for live reaction monitoring."
+    }
+  }
+}

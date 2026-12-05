@@ -1,0 +1,6 @@
+{
+  "name": "VidiPulse Studio",
+  "description": "AI video generation and interactive YouTube comment studio powered by Gemini, Omni Flash, Gemini TTS, and the YouTube Data API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

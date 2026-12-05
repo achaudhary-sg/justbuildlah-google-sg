@@ -1,0 +1,342 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidYoutubeId(id) {
+      return id is string && id.size() == 11 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function getParentVideo(videoId) {
+      return get(/databases/$(database)/documents/videos/$(videoId));
+    }
+
+    function isValidVideoProject(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'title', 'prompt', 'videoUrl',
+        'aspectRatio', 'duration', 'resolution', 'branchMode',
+        'visibility', 'viewCount', 'likeCount', 'commentCount',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerId', 'title', 'prompt', 'videoUrl',
+        'thumbnailUrl', 'soundtrackUrl', 'soundtrackTitle',
+        'aspectRatio', 'duration', 'resolution',
+        'interactionId', 'parentVideoId', 'sourceCommentText',
+        'sourceCommentAuthor', 'branchMode', 'youtubeVideoId',
+        'youtubeUrl', 'youtubePrivacyStatus', 'visibility',
+        'viewCount', 'likeCount', 'commentCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.ownerId) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+      data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+      data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 500 &&
+      (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500)) &&
+      (!('soundtrackUrl' in data) || (data.soundtrackUrl is string && data.soundtrackUrl.size() <= 500)) &&
+      (!('soundtrackTitle' in data) || (data.soundtrackTitle is string && data.soundtrackTitle.size() <= 140)) &&
+      data.aspectRatio in ['16:9', '9:16'] &&
+      data.duration in ['5s', '8s', '10s', '12s', '15s'] &&
+      data.resolution in ['360p', '720p', '1080p'] &&
+      (!('interactionId' in data) || (data.interactionId is string && data.interactionId.size() <= 200)) &&
+      (!('parentVideoId' in data) || (data.parentVideoId is string && data.parentVideoId.size() <= 64)) &&
+      (!('sourceCommentText' in data) || (data.sourceCommentText is string && data.sourceCommentText.size() <= 400)) &&
+      (!('sourceCommentAuthor' in data) || (data.sourceCommentAuthor is string && data.sourceCommentAuthor.size() <= 100)) &&
+      data.branchMode in ['original', 'extend', 'edit', 'reply_clip'] &&
+      (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 32)) &&
+      (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 200)) &&
+      (!('youtubePrivacyStatus' in data) || data.youtubePrivacyStatus in ['private', 'unlisted', 'public']) &&
+      data.visibility in ['private', 'public'] &&
+      data.viewCount is int && data.viewCount >= 0 &&
+      data.likeCount is int && data.likeCount >= 0 &&
+      data.commentCount is int && data.commentCount >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidReaction(data) {
+      return data.keys().hasAll([
+        'id', 'videoId', 'authorId', 'authorName', 'text',
+        'source', 'likes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'videoId', 'authorId', 'authorName', 'authorAvatar',
+        'text', 'source', 'youtubeCommentId', 'likes', 'aiReply',
+        'aiReplyTone', 'linkedVideoId', 'linkedVideoUrl',
+        'linkedPrompt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.videoId) &&
+      isValidId(data.authorId) &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+      (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 500)) &&
+      data.text is string && data.text.size() >= 1 && data.text.size() <= 1200 &&
+      data.source in ['studio', 'youtube'] &&
+      (!('youtubeCommentId' in data) || (data.youtubeCommentId is string && data.youtubeCommentId.size() <= 128)) &&
+      data.likes is int && data.likes >= 0 &&
+      (!('aiReply' in data) || (data.aiReply is string && data.aiReply.size() <= 1200)) &&
+      (!('aiReplyTone' in data) || (data.aiReplyTone is string && data.aiReplyTone.size() <= 32)) &&
+      (!('linkedVideoId' in data) || (data.linkedVideoId is string && data.linkedVideoId.size() <= 64)) &&
+      (!('linkedVideoUrl' in data) || (data.linkedVideoUrl is string && data.linkedVideoUrl.size() <= 500)) &&
+      (!('linkedPrompt' in data) || (data.linkedPrompt is string && data.linkedPrompt.size() <= 1000)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAnalysis(data) {
+      return data.keys().hasAll([
+        'id', 'videoId', 'ownerId', 'overallSummary',
+        'positiveCount', 'curiousCount', 'criticalCount',
+        'creativeRequestsCount', 'topThemes', 'sceneIdeas', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'videoId', 'ownerId', 'overallSummary',
+        'positiveCount', 'curiousCount', 'criticalCount',
+        'creativeRequestsCount', 'topThemes', 'sceneIdeas', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.videoId) &&
+      isValidId(data.ownerId) &&
+      data.overallSummary is string && data.overallSummary.size() >= 1 && data.overallSummary.size() <= 1000 &&
+      data.positiveCount is int && data.positiveCount >= 0 &&
+      data.curiousCount is int && data.curiousCount >= 0 &&
+      data.criticalCount is int && data.criticalCount >= 0 &&
+      data.creativeRequestsCount is int && data.creativeRequestsCount >= 0 &&
+      data.topThemes is list && data.topThemes.size() <= 10 &&
+      (data.topThemes.size() == 0 || data.topThemes[0] is map) &&
+      data.sceneIdeas is list && data.sceneIdeas.size() <= 10 &&
+      (data.sceneIdeas.size() == 0 || data.sceneIdeas[0] is map) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidWatchedVideo(data) {
+      return data.keys().hasAll([
+        'id', 'addedByUid', 'title', 'channelTitle', 'channelId',
+        'viewCount', 'likeCount', 'commentCount', 'isPublic',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'addedByUid', 'title', 'channelTitle', 'channelId',
+        'thumbnailUrl', 'viewCount', 'likeCount', 'commentCount',
+        'isPublic', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidYoutubeId(data.id) &&
+      isValidId(data.addedByUid) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+      data.channelTitle is string && data.channelTitle.size() >= 1 && data.channelTitle.size() <= 120 &&
+      data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 64 &&
+      (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500)) &&
+      data.viewCount is int && data.viewCount >= 0 &&
+      data.likeCount is int && data.likeCount >= 0 &&
+      data.commentCount is int && data.commentCount >= 0 &&
+      data.isPublic is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Stage 1 & 2 & 4: AI Video Projects & YouTube Linkage
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (
+        existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow list: if existing().visibility == 'public' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(videoId) &&
+        isValidVideoProject(incoming()) &&
+        incoming().id == videoId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(videoId) &&
+        isValidVideoProject(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'youtubeVideoId', 'youtubeUrl', 'youtubePrivacyStatus', 'visibility', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'soundtrackUrl', 'soundtrackTitle', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'visibility', 'viewCount', 'likeCount', 'commentCount', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(videoId) &&
+        existing().ownerId == request.auth.uid;
+
+      // Stage 3 & 4: Interactive Reactions & Comments
+      match /reactions/{reactionId} {
+        allow get: if isValidId(videoId) && isValidId(reactionId) && (
+          getParentVideo(videoId).data.visibility == 'public' ||
+          (isSignedIn() && getParentVideo(videoId).data.ownerId == request.auth.uid)
+        );
+
+        allow list: if getParentVideo(videoId).data.visibility == 'public' ||
+          (isSignedIn() && getParentVideo(videoId).data.ownerId == request.auth.uid);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(reactionId) &&
+          isValidReaction(incoming()) &&
+          incoming().id == reactionId &&
+          incoming().videoId == videoId &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/videos/$(videoId)) &&
+          (
+            getParentVideo(videoId).data.visibility == 'public' ||
+            getParentVideo(videoId).data.ownerId == request.auth.uid
+          );
+
+        allow update: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(reactionId) &&
+          isValidReaction(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().videoId == existing().videoId &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              getParentVideo(videoId).data.ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'aiReply', 'aiReplyTone', 'linkedVideoId', 'linkedVideoUrl', 'linkedPrompt', 'updatedAt'
+              ])
+            ) ||
+            (
+              (
+                getParentVideo(videoId).data.visibility == 'public' ||
+                getParentVideo(videoId).data.ownerId == request.auth.uid
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'updatedAt']) &&
+              incoming().likes == existing().likes + 1
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(reactionId) &&
+          (
+            existing().authorId == request.auth.uid ||
+            getParentVideo(videoId).data.ownerId == request.auth.uid
+          );
+      }
+
+      // Stage 5: Live Intelligence & Sentiment Snapshots
+      match /analyses/{analysisId} {
+        allow get: if isValidId(videoId) && isValidId(analysisId) && (
+          getParentVideo(videoId).data.visibility == 'public' ||
+          (isSignedIn() && getParentVideo(videoId).data.ownerId == request.auth.uid)
+        );
+
+        allow list: if getParentVideo(videoId).data.visibility == 'public' ||
+          (isSignedIn() && getParentVideo(videoId).data.ownerId == request.auth.uid);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(analysisId) &&
+          isValidAnalysis(incoming()) &&
+          incoming().id == analysisId &&
+          incoming().videoId == videoId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          getParentVideo(videoId).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(analysisId) &&
+          isValidAnalysis(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          getParentVideo(videoId).data.ownerId == request.auth.uid &&
+          incoming().id == existing().id &&
+          incoming().videoId == existing().videoId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'overallSummary', 'positiveCount', 'curiousCount',
+            'criticalCount', 'creativeRequestsCount', 'topThemes', 'sceneIdeas'
+          ]);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(videoId) &&
+          isValidId(analysisId) &&
+          existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // Stage 6: Public & Selected YouTube Videos in PulseUI
+    match /watchedYoutubeVideos/{ytVideoId} {
+      allow get: if isValidYoutubeId(ytVideoId) && (
+        existing().isPublic == true ||
+        (isSignedIn() && existing().addedByUid == request.auth.uid)
+      );
+
+      allow list: if existing().isPublic == true ||
+        (isSignedIn() && existing().addedByUid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidYoutubeId(ytVideoId) &&
+        isValidWatchedVideo(incoming()) &&
+        incoming().id == ytVideoId &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidYoutubeId(ytVideoId) &&
+        isValidWatchedVideo(incoming()) &&
+        existing().addedByUid == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'channelTitle', 'thumbnailUrl', 'viewCount',
+          'likeCount', 'commentCount', 'isPublic', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidYoutubeId(ytVideoId) &&
+        existing().addedByUid == request.auth.uid;
+    }
+  }
+}
