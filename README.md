@@ -6,9 +6,36 @@ VidiPulse Studio is a full-stack web platform built for engineering teams, produ
 
 ---
 
-## Watch the Official Product Introduction & Sales Pitch
+## Watch the 60-Second Live Demo (`vidipulse-60s-demo.mp4`)
 
-> **1m 22s HD Walkthrough (`vidipulse-intro.mp4`)** — Live product demo showing Product/API/Codebase video documentation generation, one-click YouTube publishing to **JustBuildLah**, real-time positivity analytics & AI replies, and builder quickstart.
+> **Exact 60s HD Live Demo (`1280×720`, H.264/AAC)** — Energetic 5-beat live walkthrough featuring real browser footage of VidiPulse Studio, synced Gemini TTS narration, and Lyria soundtrack: docs & GitHub repos in → narrated AI video → YouTube publish (**JustBuildLah**) → real-time PulseUI sentiment & Autonomous Crowd Simulator → Gemini replies & scene branching.
+
+<p align="center">
+  <a href="./vidipulse-60s-demo.mp4">
+    <img src="./vidipulse-60s-demo-poster.png" alt="Watch VidiPulse Studio 60-Second Live Demo Video" width="100%" />
+  </a>
+</p>
+
+<video src="./vidipulse-60s-demo.mp4" poster="./vidipulse-60s-demo-poster.png" controls playsinline width="100%"></video>
+
+| Time | Chapter | What Happens on Screen |
+| --- | --- | --- |
+| **0:00–0:10** | **Docs, OpenAPI & GitHub In** | Open `01. AI Video & Documentation Director`, choose `API Reference` / `Dev Training`, load **OpenAPI 3.0 Petstore Spec** & **Hono GitHub Codebase** with **AI Doc Voiceover (TTS)** or **Lyria Soundtrack** |
+| **0:10–0:22** | **Preview & Publish to YouTube** | Preview the generated clip in the Cinema Stage, regenerate take or high-pitch finale score, and publish straight to **JustBuildLah (`@JustBuildLahSG`)** with live Video ID `9wxPZvinNhc` |
+| **0:22–0:36** | **Live Positivity & Sentiment PulseUI** | Live positivity gauge (`100% -> 91%`), sentiment breakdowns, floating emojis, and **AI Doc Narrator / Listen TTS** readouts updating in real time |
+| **0:36–0:48** | **Autonomous Crowd & Video Switcher** | Stream playful AI crowd comments, replies, and reaction photos — then switch across studio clips & tracked YouTube videos (**JustBuildLah with gemini4 @ Google Singapore**) in `06. PulseUI Video Selector` |
+| **0:48–0:60** | **Gemini Replies & Scene Remix** | Draft & post replies directly to YouTube, branch viewer ideas into follow-up clips, and close on *"VidiPulse Studio — docs in, live audience pulse out."* |
+
+- **Direct 60s Live Demo File:** [`./vidipulse-60s-demo.mp4`](./vidipulse-60s-demo.mp4) (60.0s, 1280×720 H.264/AAC)
+- **Live App Preview:** [VidiPulse Studio Live App](https://ais-pre-ld5s7ccp6vewyl57nkoe7o-53612950574.asia-northeast1.run.app)
+
+> **Quick Live-Demo Tips:** Pre-load a warm generated clip and a tracked YouTube video in `06. PulseUI Video Selector` before presenting so transitions stay instant. Highlight that simulated Auto-Crowd comments and photos appear live in the dashboard while text comments and replies post live to YouTube when enabled.
+
+---
+
+## Watch the Extended Product Introduction & Sales Pitch (`vidipulse-intro.mp4`)
+
+> **1m 22s HD Pitch Walkthrough (`vidipulse-intro.mp4`)** — Full 6-scene product overview covering end-user product docs, technical API & codebase training videos, general video production, YouTube publishing to **JustBuildLah**, real-time positivity analytics, and builder quickstart.
 
 <p align="center">
   <a href="./vidipulse-intro.mp4">
@@ -18,8 +45,7 @@ VidiPulse Studio is a full-stack web platform built for engineering teams, produ
 
 <video src="./vidipulse-intro.mp4" poster="./vidipulse-intro-poster.png" controls playsinline width="100%"></video>
 
-- **Direct Repo Video File:** [`./vidipulse-intro.mp4`](./vidipulse-intro.mp4) (1280×720 H.264, synced Gemini TTS narration + Lyria soundtrack)
-- **Live App Preview:** [VidiPulse Studio Live App](https://ais-pre-ld5s7ccp6vewyl57nkoe7o-53612950574.asia-northeast1.run.app)
+- **Direct Extended Pitch Video File:** [`./vidipulse-intro.mp4`](./vidipulse-intro.mp4) (1280×720 H.264, synced Gemini TTS narration + Lyria soundtrack)
 
 ---
 
@@ -31,9 +57,10 @@ VidiPulse Studio is live-tested end-to-end with real YouTube publishing, real-ti
 
 | Showcase Video | Type | Status & Verified Capabilities | Link |
 | --- | --- | --- | --- |
+| **VidiPulse Studio — 60-Second Live Demo** | 60s Live Product Demo | Exact 60.0s HD live walkthrough (`vidipulse-60s-demo.mp4`) covering OpenAPI & GitHub doc-to-video, YouTube publish to **JustBuildLah**, live positivity gauge, Autonomous Crowd Simulator, PulseUI video switching, and Gemini reply/remix loop | [`./vidipulse-60s-demo.mp4`](./vidipulse-60s-demo.mp4) |
 | **JustBuildLah with gemini4 @ Google Singapore** | Live Published YouTube Video | Live performance run verified — 21+ synced YouTube comments & replies, real-time 10s comment sync, instant Positivity Dashboard, AI reply drafting, and Autonomous Crowd YouTube publishing | [Watch on YouTube (`9wxPZvinNhc`)](https://www.youtube.com/watch?v=9wxPZvinNhc) |
-| **VidiPulse Studio — Official Introduction & Sales Pitch** | Product Launch Pitch & Live Demo | 6-scene HD walkthrough featuring live OpenAPI blueprint synthesis, real AI-generated video clips, YouTube publishing, live 98% positivity telemetry, and Builder GitHub CTA | [`./vidipulse-intro.mp4`](./vidipulse-intro.mp4) |
-| **Google AI Skills on GitHub** | Codebase Video Documentation | Generated inside VidiPulse Studio from a live GitHub repo with grounded storyboard chapters & synced **AI Doc Narrator (Gemini TTS)** | Featured in [`./vidipulse-intro.mp4`](./vidipulse-intro.mp4) & Studio PulseUI |
+| **VidiPulse Studio — Official Introduction & Sales Pitch** | Extended Product Pitch | 1m 22s 6-scene HD overview featuring live OpenAPI blueprint synthesis, real AI-generated video clips, YouTube publishing, live 98% positivity telemetry, and Builder GitHub CTA | [`./vidipulse-intro.mp4`](./vidipulse-intro.mp4) |
+| **Google AI Skills on GitHub** | Codebase Video Documentation | Generated inside VidiPulse Studio from a live GitHub repo with grounded storyboard chapters & synced **AI Doc Narrator (Gemini TTS)** | Featured in [`./vidipulse-60s-demo.mp4`](./vidipulse-60s-demo.mp4) & Studio PulseUI |
 
 ---
 
@@ -151,8 +178,10 @@ VidiPulse Studio includes a multi-stage `Dockerfile` and a local CI/CD runner at
 ## Repository Structure
 
 ```text
-├── vidipulse-intro.mp4           # Official VidiPulse Studio intro & sales pitch video (HD)
-├── vidipulse-intro-poster.png    # Video cover poster thumbnail
+├── vidipulse-60s-demo.mp4        # 60-Second Live Demo video (exact 60s, 1280×720 HD)
+├── vidipulse-60s-demo-poster.png # 60-Second Live Demo cover poster thumbnail
+├── vidipulse-intro.mp4           # Extended VidiPulse Studio intro & sales pitch video (HD)
+├── vidipulse-intro-poster.png    # Extended intro video cover poster thumbnail
 ├── bin/sh/local_pipeline.sh      # Local-to-Cloud CI/CD runner (stg & prod)
 ├── config/
 │   ├── model.cnf                 # Centralized models, defaults & API endpoints
